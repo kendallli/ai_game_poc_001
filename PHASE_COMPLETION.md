@@ -1052,14 +1052,17 @@ Phase 6 introduces a sophisticated AI system where champions have personalities,
 **File:** [config/base/ai_llm.yml](config/base/ai_llm.yml)
 
 Created comprehensive LLM configuration supporting:
-- **Provider:** OpenAI, Anthropic, or custom HTTP
-- **Model:** Configurable model name (e.g., gpt-4o-mini)
+- **Provider:** OpenAI-compatible APIs (Phi-3, Ollama, LM Studio), Anthropic, or custom HTTP
+- **Model:** Configurable model name (default: `phi3` for Phi-3 Mini open-source model)
+- **API Base URL:** Optional custom endpoint for local models (e.g., Ollama at `http://localhost:11434/v1`)
 - **Timeouts:** Request timeout and retry settings
 - **Champion Planner:** Temperature, top_p, max_tokens, memory limits, reevaluation intervals
 - **Chat:** Separate parameters for champion chat responses
 - **Prompts:** File paths to system prompts for planner and chat
 
 All personality and relationship deltas are clamped via config (max_personality_delta_per_call, max_relationship_delta_per_call).
+
+**Default Configuration:** Uses **Phi-3 Mini** (open-source) via Ollama for local, private AI with no API costs.
 
 **Config Types:** Added `AiLlmConfig`, `ChampionPlannerConfig`, `ChatConfig`, `AiLlmTimeoutConfig`, `AiLlmPromptConfig` to [src/config/types.ts](src/config/types.ts:213-265)
 
@@ -1101,10 +1104,13 @@ Champions accumulate memories of battles, chats, and events. LLM planner queries
 **File:** [src/ai_llm/LlmClient.ts](src/ai_llm/LlmClient.ts)
 
 Implemented generic LLM API client:
-- Supports **OpenAI** (JSON mode) and **Anthropic** (text parsing)
-- Uses Node.js https module (no external HTTP libraries)
+- Supports **OpenAI-compatible APIs** (OpenAI, Phi-3 via Ollama/LM Studio) and **Anthropic**
+- Uses Node.js native http/https modules (no external HTTP libraries)
+- Supports custom API base URLs for local model servers
+- Automatic protocol detection (http vs https)
+- Flexible JSON parsing (handles both strict JSON and extracted JSON from text)
 - Enforces timeouts and retries from config
-- Reads API keys from environment variables (OPENAI_API_KEY, ANTHROPIC_API_KEY)
+- Optional API keys (not required for local models)
 - Graceful error handling: returns null on failure for fallback behavior
 
 ### ✅ 6. Champion Planner
@@ -1266,14 +1272,47 @@ src/
 
 ## Usage
 
-### Environment Setup
+### Quick Start with Phi-3 Mini (Recommended)
 
-Set API key before running:
+**Step 1: Install Ollama**
+```bash
+# macOS/Linux
+curl -fsSL https://ollama.com/install.sh | sh
+
+# Windows: Download from https://ollama.com/download/windows
+```
+
+**Step 2: Download Phi-3 Mini**
+```bash
+ollama pull phi3
+```
+
+**Step 3: Start Ollama**
+```bash
+ollama serve
+```
+
+**Step 4: Start Game Server**
+```bash
+npm run build
+npm run server
+```
+
+That's it! Champions now use local AI. No API keys needed.
+
+**See [AI_SETUP_GUIDE.md](AI_SETUP_GUIDE.md) for detailed setup instructions, alternative options, and troubleshooting.**
+
+### Alternative: OpenAI/Anthropic APIs
+
+If using cloud APIs instead of local models:
+
 ```bash
 export OPENAI_API_KEY="sk-..."
 # OR
 export ANTHROPIC_API_KEY="sk-..."
 ```
+
+Then update [config/base/ai_llm.yml](config/base/ai_llm.yml) to remove `api_base_url` and set model to `gpt-4o-mini` or similar.
 
 ### Enable/Disable Features
 

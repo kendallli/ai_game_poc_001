@@ -1,8 +1,9 @@
 ai_llm:
-  provider: "openai"          # or "anthropic", "custom_http"
-  model: "gpt-4o-mini"
+  provider: "openai"          # "openai" for OpenAI-compatible APIs (Phi-3, Ollama, LM Studio), "anthropic", or "custom_http"
+  model: "phi3"               # Phi-3 Mini (open source) - use "phi3" for Ollama or full model name for other providers
+  api_base_url: "http://localhost:11434/v1"    # Optional: Custom API endpoint (e.g., Ollama, LM Studio). Leave empty for OpenAI.
   timeouts:
-    request_timeout_ms: 5000
+    request_timeout_ms: 10000  # Increased for local models
     max_retries: 2
   champion_planner:
     enabled: true

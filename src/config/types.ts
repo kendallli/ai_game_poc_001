@@ -253,6 +253,7 @@ export interface AiLlmPromptConfig {
 export interface AiLlmConfig {
   provider: string;
   model: string;
+  apiBaseUrl?: string;
   timeouts: AiLlmTimeoutConfig;
   championPlanner: ChampionPlannerConfig;
   chat: ChatConfig;

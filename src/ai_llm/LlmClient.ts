@@ -1,4 +1,5 @@
 import * as https from 'https';
+import * as http from 'http';
 import { AiLlmConfig } from '../config/types';
 
 export interface LlmRequestOptions {
@@ -84,7 +85,17 @@ export class LlmClient {
     userPrompt: string,
     options: LlmRequestOptions
   ): Promise<unknown> {
-    const requestBody = {
+    // Determine hostname and path based on custom base URL
+    let hostname = 'api.openai.com';
+    let basePath = '';
+
+    if (this.config.apiBaseUrl) {
+      const url = new URL(this.config.apiBaseUrl);
+      hostname = url.hostname + (url.port ? `:${url.port}` : '');
+      basePath = url.pathname.endsWith('/') ? url.pathname.slice(0, -1) : url.pathname;
+    }
+
+    const requestBody: any = {
       model: this.config.model,
       messages: [
         { role: 'system', content: systemPrompt },
@@ -93,17 +104,27 @@ export class LlmClient {
       temperature: options.temperature,
       top_p: options.topP,
       max_tokens: options.maxTokens,
-      response_format: { type: 'json_object' }
     };
 
+    // Only add response_format for OpenAI API, not for Ollama/local models
+    if (!this.config.apiBaseUrl) {
+      requestBody.response_format = { type: 'json_object' };
+    }
+
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json'
+    };
+
+    // Only add Authorization header if using OpenAI API
+    if (!this.config.apiBaseUrl && this.apiKey) {
+      headers['Authorization'] = `Bearer ${this.apiKey}`;
+    }
+
     const responseText = await this.httpsPost(
-      'api.openai.com',
-      '/v1/chat/completions',
+      hostname,
+      `${basePath}/chat/completions`,
       requestBody,
-      {
-        'Authorization': `Bearer ${this.apiKey}`,
-        'Content-Type': 'application/json'
-      }
+      headers
     );
 
     const response = JSON.parse(responseText);
@@ -117,7 +138,18 @@ export class LlmClient {
       throw new Error('No content in OpenAI response');
     }
 
-    return JSON.parse(content);
+    // Try to parse as JSON
+    // For local models that might not return strict JSON, try to extract it
+    try {
+      return JSON.parse(content);
+    } catch (e) {
+      // Try to extract JSON from markdown code blocks or text
+      const jsonMatch = content.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        return JSON.parse(jsonMatch[0]);
+      }
+      throw new Error('No valid JSON found in response');
+    }
   }
 
   private async makeAnthropicRequest(
@@ -177,6 +209,10 @@ export class LlmClient {
     return new Promise((resolve, reject) => {
       const bodyStr = JSON.stringify(body);
 
+      // Determine if we should use http or https based on config
+      const useHttp = this.config.apiBaseUrl && this.config.apiBaseUrl.startsWith('http://');
+      const protocol = useHttp ? http : https;
+
       const options = {
         hostname,
         path,
@@ -188,7 +224,7 @@ export class LlmClient {
         timeout: this.config.timeouts.requestTimeoutMs
       };
 
-      const req = https.request(options, (res) => {
+      const req = protocol.request(options, (res) => {
         let data = '';
 
         res.on('data', (chunk) => {

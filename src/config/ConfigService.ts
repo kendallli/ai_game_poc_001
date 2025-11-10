@@ -342,6 +342,7 @@ export class ConfigService {
     return {
       provider: raw.ai_llm.provider,
       model: raw.ai_llm.model,
+      apiBaseUrl: raw.ai_llm.api_base_url,
       timeouts: {
         requestTimeoutMs: raw.ai_llm.timeouts.request_timeout_ms,
         maxRetries: raw.ai_llm.timeouts.max_retries,
