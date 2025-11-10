@@ -29,12 +29,17 @@ export interface ChatToChampionPayload {
   message: string;
 }
 
+export interface TestSpawnEnemiesPayload {
+  count: number;
+}
+
 // Client → Server message types
 export type ClientMessageType =
   | ClientMessage<JoinGamePayload> & { type: 'join_game' }
   | ClientMessage<PlayerInputPayload> & { type: 'player_input' }
   | ClientMessage<ChatPayload> & { type: 'chat' }
-  | ClientMessage<ChatToChampionPayload> & { type: 'chat_to_champion' };
+  | ClientMessage<ChatToChampionPayload> & { type: 'chat_to_champion' }
+  | ClientMessage<TestSpawnEnemiesPayload> & { type: 'test_spawn_enemies' };
 
 // Server → Client message payloads
 export interface WelcomePayload {

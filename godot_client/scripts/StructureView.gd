@@ -21,12 +21,13 @@ const COLORS = {
 }
 
 const SIZES = {
-	"core": Vector2(80, 80),
-	"barrier": Vector2(40, 30),
-	"defensive": Vector2(30, 40)
+	"core": Vector2(120, 120),
+	"barrier": Vector2(80, 60),
+	"defensive": Vector2(60, 80)
 }
 
 func _ready() -> void:
+	z_index = -10  # Render structures below units
 	_create_visuals()
 	update_visuals()
 
@@ -98,9 +99,10 @@ func update_structure_data(data: Dictionary) -> void:
 	hp = data.get("hp", hp)
 	max_hp = data.get("maxHp", max_hp)
 
-	# Update position
+	# Update position (scale server coordinates to screen pixels)
 	var pos = data.get("position", {})
 	if pos.has("x") and pos.has("y"):
-		position = Vector2(pos.x, pos.y)
+		const SCALE = 50.0  # Match Game.gd POSITION_SCALE
+		position = Vector2(pos.x * SCALE, pos.y * SCALE)
 
 	update_visuals()

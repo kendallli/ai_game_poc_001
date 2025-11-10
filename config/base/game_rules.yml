@@ -1,6 +1,6 @@
 tick_rate: 20            # ticks per second
 simulation:
-  max_ticks: 200         # how many ticks before CLI run ends
+  max_ticks: 999999      # how many ticks before CLI run ends (set high for continuous server)
 
 combat:
   min_damage: 1

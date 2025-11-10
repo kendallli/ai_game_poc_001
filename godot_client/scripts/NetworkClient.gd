@@ -29,43 +29,82 @@ signal message_received(msg_type: String, payload: Dictionary)
 var ws_client: WebSocketPeer
 var player_id: String = ""
 var is_connected := false
+var is_reconnecting := false
+var last_state := WebSocketPeer.STATE_CLOSED
 
 func _ready() -> void:
 	ws_client = WebSocketPeer.new()
 	connect_to_server()
 
 func connect_to_server() -> void:
+	if is_reconnecting:
+		return  # Already attempting to reconnect
+
 	var url := "ws://%s:%d" % [SERVER_HOST, SERVER_PORT]
 	print("Connecting to server: ", url)
 	var err = ws_client.connect_to_url(url)
 	if err != OK:
 		print("Failed to connect: ", err)
 		# Retry after a delay
+		is_reconnecting = true
 		await get_tree().create_timer(2.0).timeout
+		is_reconnecting = false
 		connect_to_server()
 
 func _process(_delta: float) -> void:
 	ws_client.poll()
 	var state = ws_client.get_ready_state()
 
-	# Handle connection state changes
-	if state == WebSocketPeer.STATE_OPEN and not is_connected:
-		is_connected = true
-		print("Connected to server!")
-		_on_connected()
-	elif state == WebSocketPeer.STATE_CLOSED and is_connected:
-		is_connected = false
-		print("Disconnected from server")
-		disconnected_from_server.emit()
-		# Auto-reconnect after delay
-		await get_tree().create_timer(2.0).timeout
-		connect_to_server()
+	# Debug: Log state changes
+	if state != last_state:
+		print("WebSocket state changed: ", _state_to_string(last_state), " -> ", _state_to_string(state))
+		last_state = state
 
-	# Process incoming messages
-	while ws_client.get_available_packet_count() > 0:
-		var packet = ws_client.get_packet()
-		var text = packet.get_string_from_utf8()
-		_handle_message(text)
+	# Handle connection state changes
+	if state == WebSocketPeer.STATE_OPEN:
+		if not is_connected:
+			is_connected = true
+			print("Connected to server!")
+			_on_connected()
+	elif state == WebSocketPeer.STATE_CLOSED:
+		if is_connected:
+			is_connected = false
+			var close_code = ws_client.get_close_code()
+			var close_reason = ws_client.get_close_reason()
+			print("Disconnected from server (code: ", close_code, ", reason: ", close_reason, ")")
+			disconnected_from_server.emit()
+			# Schedule reconnection
+			if not is_reconnecting:
+				_schedule_reconnect()
+
+	# Process incoming messages (only when connected)
+	if state == WebSocketPeer.STATE_OPEN:
+		while ws_client.get_available_packet_count() > 0:
+			var packet = ws_client.get_packet()
+			var text = packet.get_string_from_utf8()
+			_handle_message(text)
+
+func _schedule_reconnect() -> void:
+	is_reconnecting = true
+	print("Scheduling reconnection in 2 seconds...")
+	await get_tree().create_timer(2.0).timeout
+	is_reconnecting = false
+	print("Attempting to reconnect...")
+	ws_client = WebSocketPeer.new()  # Create fresh WebSocket instance
+	connect_to_server()
+
+func _state_to_string(state: int) -> String:
+	match state:
+		WebSocketPeer.STATE_CONNECTING:
+			return "CONNECTING"
+		WebSocketPeer.STATE_OPEN:
+			return "OPEN"
+		WebSocketPeer.STATE_CLOSING:
+			return "CLOSING"
+		WebSocketPeer.STATE_CLOSED:
+			return "CLOSED"
+		_:
+			return "UNKNOWN(" + str(state) + ")"
 
 func _on_connected() -> void:
 	connected_to_server.emit()

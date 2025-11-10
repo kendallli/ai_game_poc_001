@@ -2,7 +2,7 @@ extends Node2D
 class_name Game
 
 # Configuration
-const POSITION_SCALE := 1.0  # Adjust if server coordinates need scaling
+const POSITION_SCALE := 50.0  # Scale server coordinates (server uses -2 to 12, scale to pixels)
 const INPUT_SEND_RATE := 0.05  # Send input every 50ms
 
 # References (assigned in editor or _ready)
@@ -20,8 +20,8 @@ var structure_view_scene = preload("res://scenes/StructureView.tscn")
 # World state cache
 var world_state := {
 	"tick": 0,
-	"units": {},
-	"structures": {},
+	"units": [],
+	"structures": [],
 	"time": {},
 	"town": {},
 	"resources": {}
@@ -30,6 +30,9 @@ var world_state := {
 # Unit and structure node tracking
 var unit_nodes := {}  # unit_id -> UnitView
 var structure_nodes := {}  # structure_id -> StructureView
+
+# Track if we've received the first snapshot
+var has_initial_world := false
 
 # Input tracking
 var current_movement := Vector2.ZERO
@@ -67,6 +70,9 @@ func _handle_input(delta: float) -> void:
 	# Normalize
 	if input_vec.length() > 0:
 		input_vec = input_vec.normalized()
+		# Debug first key press
+		if current_movement.length() == 0:
+			print("Keys detected! Input: ", input_vec)
 
 	current_movement = input_vec
 
@@ -75,6 +81,7 @@ func _handle_input(delta: float) -> void:
 	if input_timer >= INPUT_SEND_RATE:
 		if current_movement != last_movement:
 			if current_movement.length() > 0:
+				print("Sending movement input: ", current_movement)
 				network_client.send_player_input(current_movement)
 			else:
 				# Send zero movement to stop
@@ -111,11 +118,23 @@ func _handle_welcome(payload: Dictionary) -> void:
 	chat_panel.add_system_message("Welcome! Your ID: " + player_id)
 
 func _handle_world_snapshot(payload: Dictionary) -> void:
-	# Replace entire world state
-	world_state = payload
+	# Server sends { tick, state: <actual world state> }
+	var state = payload.get("state", payload)  # Fallback to payload if no nested state
 
-	# Rebuild entire scene
-	_rebuild_world()
+	# Update world state
+	world_state = state
+
+	# Only rebuild the world on the FIRST snapshot
+	if not has_initial_world:
+		print("Received initial world snapshot:")
+		print("  Tick: ", payload.get("tick", 0))
+		print("  Units count: ", state.get("units", []).size())
+		print("  Structures count: ", state.get("structures", []).size())
+		_rebuild_world()
+		has_initial_world = true
+	else:
+		# For subsequent snapshots, just update existing entities
+		_update_world_incrementally()
 
 	# Update UI
 	ui_hud.update_top_bar(world_state)
@@ -126,18 +145,20 @@ func _handle_world_diff(payload: Dictionary) -> void:
 	if payload.has("full_state"):
 		_handle_world_snapshot(payload.full_state)
 	else:
-		# Apply diff logic (for now, just update what's present)
+		# Apply diff logic (for now, iterate through arrays)
 		if payload.has("units"):
-			for unit_id in payload.units:
-				var unit_data = payload.units[unit_id]
-				world_state.units[unit_id] = unit_data
-				_update_or_create_unit(unit_id, unit_data)
+			var units = payload.units
+			for unit_data in units:
+				var unit_id = unit_data.get("id", "")
+				if unit_id:
+					_update_or_create_unit(unit_id, unit_data)
 
 		if payload.has("structures"):
-			for structure_id in payload.structures:
-				var structure_data = payload.structures[structure_id]
-				world_state.structures[structure_id] = structure_data
-				_update_or_create_structure(structure_id, structure_data)
+			var structures = payload.structures
+			for structure_data in structures:
+				var structure_id = structure_data.get("id", "")
+				if structure_id:
+					_update_or_create_structure(structure_id, structure_data)
 
 		# Update UI
 		ui_hud.update_top_bar(world_state)
@@ -163,23 +184,60 @@ func _handle_error(payload: Dictionary) -> void:
 
 # World building
 func _rebuild_world() -> void:
+	print("Rebuilding world...")
+
 	# Clear existing nodes
 	_clear_world()
 
-	# Create units
-	var units = world_state.get("units", {})
-	for unit_id in units:
-		var unit_data = units[unit_id]
-		_create_unit(unit_id, unit_data)
+	# Create units (server sends as array)
+	var units = world_state.get("units", [])
+	print("Creating ", units.size(), " units")
+	for unit_data in units:
+		var unit_id = unit_data.get("id", "")
+		if unit_id:
+			_create_unit(unit_id, unit_data)
 
-	# Create structures
-	var structures = world_state.get("structures", {})
-	for structure_id in structures:
-		var structure_data = structures[structure_id]
-		_create_structure(structure_id, structure_data)
+	# Create structures (server sends as array)
+	var structures = world_state.get("structures", [])
+	print("Creating ", structures.size(), " structures")
+	for structure_data in structures:
+		var structure_id = structure_data.get("id", "")
+		if structure_id:
+			_create_structure(structure_id, structure_data)
 
 	# Center camera on player's unit if we can find it
 	_center_camera_on_player()
+
+	print("World rebuild complete. Total entities: ", unit_nodes.size() + structure_nodes.size())
+
+func _update_world_incrementally() -> void:
+	# Update existing units or create new ones
+	var units = world_state.get("units", [])
+	var units_in_snapshot = {}
+
+	for unit_data in units:
+		var unit_id = unit_data.get("id", "")
+		if unit_id:
+			units_in_snapshot[unit_id] = true
+			_update_or_create_unit(unit_id, unit_data)
+
+	# Remove units that are no longer in the snapshot (died/removed)
+	var units_to_remove = []
+	for unit_id in unit_nodes.keys():
+		if not units_in_snapshot.has(unit_id):
+			units_to_remove.append(unit_id)
+
+	for unit_id in units_to_remove:
+		if unit_nodes.has(unit_id):
+			unit_nodes[unit_id].queue_free()
+			unit_nodes.erase(unit_id)
+
+	# Update structures
+	var structures = world_state.get("structures", [])
+	for structure_data in structures:
+		var structure_id = structure_data.get("id", "")
+		if structure_id:
+			_update_or_create_structure(structure_id, structure_data)
 
 func _clear_world() -> void:
 	for child in unit_layer.get_children():
@@ -191,10 +249,11 @@ func _clear_world() -> void:
 	structure_nodes.clear()
 
 func _create_unit(unit_id: String, data: Dictionary) -> void:
-	var unit_view = UnitView.new()
+	var unit_view = unit_view_scene.instantiate()
 	unit_layer.add_child(unit_view)
 	unit_view.update_unit_data(data)
 	unit_nodes[unit_id] = unit_view
+	print("Created unit: ", unit_id, " at position ", data.get("position", {}))
 
 func _update_or_create_unit(unit_id: String, data: Dictionary) -> void:
 	if unit_nodes.has(unit_id):
@@ -203,10 +262,11 @@ func _update_or_create_unit(unit_id: String, data: Dictionary) -> void:
 		_create_unit(unit_id, data)
 
 func _create_structure(structure_id: String, data: Dictionary) -> void:
-	var structure_view = StructureView.new()
+	var structure_view = structure_view_scene.instantiate()
 	structure_layer.add_child(structure_view)
 	structure_view.update_structure_data(data)
 	structure_nodes[structure_id] = structure_view
+	print("Created structure: ", structure_id, " at position ", data.get("position", {}))
 
 func _update_or_create_structure(structure_id: String, data: Dictionary) -> void:
 	if structure_nodes.has(structure_id):
@@ -219,16 +279,15 @@ func _center_camera_on_player() -> void:
 	if player_id.is_empty():
 		return
 
-	# Find player's unit
-	var units = world_state.get("units", {})
-	for unit_id in units:
-		var unit_data = units[unit_id]
+	# Find player's unit (server sends as array)
+	var units = world_state.get("units", [])
+	for unit_data in units:
 		# Assuming player's unit has matching ID or is marked somehow
 		# For now, just center on first soldier type unit
 		if unit_data.get("type") == "soldier":
 			var pos = unit_data.get("position", {})
 			if pos.has("x") and pos.has("y"):
-				camera.position = Vector2(pos.x, pos.y)
+				camera.position = Vector2(pos.x * POSITION_SCALE, pos.y * POSITION_SCALE)
 				break
 
 # Chat handling
@@ -237,12 +296,11 @@ func _on_chat_sent(channel: String, message: String, champion_id: String) -> voi
 		network_client.send_chat(message)
 	elif channel == "champion":
 		if champion_id.is_empty():
-			# Try to find first champion in world
-			var units = world_state.get("units", {})
-			for unit_id in units:
-				var unit_data = units[unit_id]
+			# Try to find first champion in world (server sends as array)
+			var units = world_state.get("units", [])
+			for unit_data in units:
 				if unit_data.get("type") == "champion":
-					champion_id = unit_id
+					champion_id = unit_data.get("id", "")
 					break
 
 		if champion_id.is_empty():

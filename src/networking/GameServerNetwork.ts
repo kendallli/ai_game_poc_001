@@ -29,6 +29,11 @@ export type ChampionChatHandler = (
   message: string
 ) => Promise<{ championName: string; reply: string } | null>;
 
+export type PlayerSpawnHandler = (
+  playerId: PlayerId,
+  playerName: string
+) => string | null; // Returns unitId or null if failed
+
 export class GameServerNetwork implements NetworkingAdapter {
   private wss: WebSocketServer;
   private clients: Map<WebSocket, ClientConnection>;
@@ -36,6 +41,7 @@ export class GameServerNetwork implements NetworkingAdapter {
   private config: NetworkingConfig;
   private pendingInputs: Map<PlayerId, PlayerInputPayload[]>;
   private championChatHandler: ChampionChatHandler | null = null;
+  private playerSpawnHandler: PlayerSpawnHandler | null = null;
 
   constructor(config: NetworkingConfig, sessionManager: SessionManager) {
     this.config = config;
@@ -129,6 +135,15 @@ export class GameServerNetwork implements NetworkingAdapter {
     connection.playerId = player.id;
     connection.hasJoined = true;
 
+    // Spawn a soldier unit for the player
+    if (this.playerSpawnHandler) {
+      const unitId = this.playerSpawnHandler(player.id, player.name);
+      if (unitId) {
+        player.unitId = unitId;
+        console.log(`[PLAYER] ${player.name} joined and spawned soldier: ${unitId}`);
+      }
+    }
+
     const welcomeMessage: ServerMessage<WelcomePayload> = {
       type: 'welcome',
       payload: { playerId: player.id },
@@ -209,6 +224,10 @@ export class GameServerNetwork implements NetworkingAdapter {
 
   setChampionChatHandler(handler: ChampionChatHandler): void {
     this.championChatHandler = handler;
+  }
+
+  setPlayerSpawnHandler(handler: PlayerSpawnHandler): void {
+    this.playerSpawnHandler = handler;
   }
 
   private handleClose(socket: WebSocket): void {

@@ -1,3 +1,4 @@
+import { config as loadEnv } from 'dotenv';
 import * as path from 'path';
 import { ConfigService } from '../config';
 import { EventBus, Simulation } from '../core';
@@ -25,17 +26,49 @@ import { WorldEventBuffer } from '../events/WorldEventBuffer';
 import { BossLifecycleProcessor } from '../boss/BossLifecycleProcessor';
 import { EnemyMovementProcessor } from '../units/EnemyMovementProcessor';
 
+loadEnv();
+
 function main() {
+  const truthyEnvValues = new Set(['true', '1', 'yes', 'on']);
+
   // Detect test mode from CLI args
   const isTestMode = process.argv.includes('--test');
+
+  const envVerboseValue = (process.env.TDG_VERBOSE || process.env.SERVER_VERBOSE || process.env.VERBOSE || '').toLowerCase();
+  const verboseFromEnv = truthyEnvValues.has(envVerboseValue);
+  const isVerboseMode = process.argv.includes('--verbose') || verboseFromEnv;
+
+  const verboseLog = (section: string, message: string, context?: Record<string, unknown>) => {
+    if (!isVerboseMode) {
+      return;
+    }
+    const base = `[VERBOSE][${section}] ${message}`;
+    if (!context || Object.keys(context).length === 0) {
+      console.log(base);
+      return;
+    }
+    try {
+      console.log(`${base} | context=${JSON.stringify(context)}`);
+    } catch (error) {
+      console.log(`${base} | context=[unserializable]`);
+    }
+  };
   
   if (isTestMode) {
     console.log('=== Town Defense Game - TEST MODE ===\n');
   } else {
     console.log('=== Town Defense Game - Phase 2 (Networked Server) ===\n');
   }
+  
+  if (isVerboseMode) {
+    console.log('[VERBOSE] Verbose logging enabled. Significant lifecycle events will be emitted.');
+    if (verboseFromEnv) {
+      console.log('[VERBOSE] Verbose mode enabled via environment variables.');
+    }
+  }
 
   const configRootDir = path.join(__dirname, '..', '..', 'config');
+  verboseLog('CONFIG', 'Loading configuration service', { configRootDir });
   const configService = new ConfigService(configRootDir);
   const config = configService.get();
   
@@ -141,17 +174,12 @@ function main() {
 
   console.log('Spawning initial units...');
 
-  // Spawn AI soldiers
-  const soldier1 = unitFactory.createSoldier('basic_melee', 1, { x: -2, y: 5 });
-  const soldier2 = unitFactory.createSoldier('basic_melee', 2, { x: 2, y: 5 });
-  const soldier3 = unitFactory.createSoldier('basic_melee', 1, { x: 0, y: 3 });
+  // Note: Soldiers are now spawned when players join (see GameServerNetwork.handleJoinGame)
+  // This allows dynamic player-controlled soldiers instead of AI-controlled ones
 
   // Spawn AI champion (will later be controlled by players or LLM)
   const champion = unitFactory.createChampion('aria', { x: 0, y: 8 });
 
-  unitRepo.add(soldier1);
-  unitRepo.add(soldier2);
-  unitRepo.add(soldier3);
   unitRepo.add(champion);
 
   // Note: Enemies will spawn during night via EnemySpawnProcessor
@@ -169,12 +197,23 @@ function main() {
   tower.stats.currentHealth = tower.stats.maxHealth;
   structureRepo.add(tower);
 
-  console.log(`  Soldiers: 3 (${soldier1.name}, ${soldier2.name}, ${soldier3.name})`);
+  console.log(`  Soldiers: Will spawn when players join`);
   console.log(`  Champions: 1 (${champion.name})`);
   console.log(`  Enemies: Will spawn during night (${config.spawns.wavesPerNight} waves)`);
   console.log(`  Boss: Warlord (attacks on nights ${config.boss.attackNights.join(', ')})`);
   console.log(`  Castle: 1 center + ${worldState.getTownState().castle.wallStructureIds.length} walls`);
   console.log(`  Towers: 1 (Watch Tower)\n`);
+
+  // Set up player spawn handler - spawn soldiers from right edge
+  let soldierCounter = 0;
+  gameNetwork.setPlayerSpawnHandler((playerId, playerName) => {
+    soldierCounter++;
+    const spawnY = 5 + (soldierCounter * 2); // Spread soldiers vertically
+    const soldier = unitFactory.createSoldier('basic_melee', soldierCounter, { x: 12, y: spawnY }); // Right edge
+    unitRepo.add(soldier);
+    console.log(`[SPAWN] Created soldier ${soldier.name} for ${playerName} at right edge (12, ${spawnY})`);
+    return soldier.id;
+  });
 
   // Phase 6: Set up champion chat handler
   gameNetwork.setChampionChatHandler(async (playerId, championUnitId, message) => {

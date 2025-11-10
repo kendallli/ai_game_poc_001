@@ -66,6 +66,13 @@ func update_top_bar(state: Dictionary) -> void:
 func _on_orders_pressed() -> void:
 	print("Orders button pressed (not implemented)")
 
+func _on_test_spawn_pressed() -> void:
+	print("Test Spawn button pressed - spawning enemies")
+	# Send test spawn command to server
+	var game = get_node("/root/Game")
+	if game and game.network_client:
+		game.network_client.send_message("test_spawn_enemies", {"count": 3})
+
 func _on_inventory_pressed() -> void:
 	print("Inventory button pressed (not implemented)")
 

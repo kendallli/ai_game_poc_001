@@ -4,10 +4,17 @@ import { UnitRepository } from '../units/UnitRepository';
 import { BossState, BossConfig, BossBehaviorState } from './types';
 import { WorldEventBuffer } from '../events/WorldEventBuffer';
 
+type VerboseLogger = (
+  section: string,
+  message: string,
+  context?: Record<string, unknown>
+) => void;
+
 export class BossLifecycleProcessor {
   private bossState: BossState;
   private behaviorState: BossBehaviorState;
   private hasSpawnedThisNight: boolean = false;
+  private verboseLog: VerboseLogger;
 
   constructor(
     private worldState: WorldState,
@@ -15,8 +22,10 @@ export class BossLifecycleProcessor {
     private unitRepo: UnitRepository,
     private config: BossConfig,
     private eventBuffer: WorldEventBuffer,
-    private isTestMode: boolean = false
+    private isTestMode: boolean = false,
+    verboseLog: VerboseLogger = () => {}
   ) {
+    this.verboseLog = verboseLog;
     // Initialize boss state
     this.bossState = {
       phase: 'Dormant',
@@ -112,6 +121,10 @@ export class BossLifecycleProcessor {
         dayIndex: currentNight,
         tick: time.tick,
       });
+      this.verboseLog('BOSS', 'Boss spotted', {
+        nightIndex: currentNight,
+        tick: time.tick,
+      });
 
       if (this.isTestMode) {
         console.log(`[BOSS] Warlord spotted on Night ${currentNight} - preparing for future assault`);
@@ -130,6 +143,10 @@ export class BossLifecycleProcessor {
       this.eventBuffer.add({
         type: 'BossAttackStarted',
         dayIndex: currentNight,
+        tick: time.tick,
+      });
+      this.verboseLog('BOSS', 'Boss attack started', {
+        nightIndex: currentNight,
         tick: time.tick,
       });
 
@@ -154,6 +171,10 @@ export class BossLifecycleProcessor {
         if (this.isTestMode) {
           console.log(`[BOSS] Warlord retreats at dawn`);
         }
+        this.verboseLog('BOSS', 'Boss retreated at dawn', {
+          nightIndex: currentNight,
+          tick: time.tick,
+        });
       }
     }
   }
@@ -172,6 +193,12 @@ export class BossLifecycleProcessor {
     if (this.isTestMode) {
       console.log(`[BOSS] Warlord spawned at (${this.config.spawnPosition.x}, ${this.config.spawnPosition.y}) - HP: ${bossUnit.stats.hp}`);
     }
+    this.verboseLog('BOSS', 'Boss spawned', {
+      unitId: bossUnit.id,
+      position: this.config.spawnPosition,
+      hp: bossUnit.stats.hp,
+      tick: time.tick,
+    });
   }
 
   private defeatBoss(currentNight: number): void {
@@ -189,6 +216,10 @@ export class BossLifecycleProcessor {
     if (this.isTestMode) {
       console.log(`[BOSS] Warlord has been defeated on Night ${currentNight}!`);
     }
+    this.verboseLog('BOSS', 'Boss defeated', {
+      nightIndex: currentNight,
+      tick: time.tick,
+    });
 
     // Record combat history for future AI analysis
     this.recordCombatHistory(currentNight);
@@ -218,6 +249,10 @@ export class BossLifecycleProcessor {
     if (this.isTestMode) {
       console.log(`[BOSS AI] Tactics adjusted: aggression=${aggressiveness.toFixed(2)}, priority=${targetPriority}`);
     }
+    this.verboseLog('BOSS', 'Boss tactics adjusted', {
+      aggressiveness,
+      targetPriority,
+    });
   }
 
   /**

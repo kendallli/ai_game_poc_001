@@ -4,12 +4,19 @@ import { UnitRepository } from '../units/UnitRepository';
 import { SpawnConfig } from './types';
 import { WorldEventBuffer } from '../events/WorldEventBuffer';
 
+type VerboseLogger = (
+  section: string,
+  message: string,
+  context?: Record<string, unknown>
+) => void;
+
 export class EnemySpawnProcessor {
   private currentNightIndex: number = -1;
   private wavesSpawnedThisNight: number = 0;
   private ticksSinceLastWave: number = 0;
   private isTestMode: boolean;
   private onSpawnCallback?: (count: number) => void;
+  private verboseLog: VerboseLogger;
 
   constructor(
     private worldState: WorldState,
@@ -17,9 +24,11 @@ export class EnemySpawnProcessor {
     private unitRepo: UnitRepository,
     private config: SpawnConfig,
     private eventBuffer: WorldEventBuffer,
-    isTestMode: boolean = false
+    isTestMode: boolean = false,
+    verboseLog: VerboseLogger = () => {}
   ) {
     this.isTestMode = isTestMode;
+    this.verboseLog = verboseLog;
   }
   
   setOnSpawnCallback(callback: (count: number) => void): void {
@@ -38,6 +47,10 @@ export class EnemySpawnProcessor {
       if (this.isTestMode) {
         console.log(`[SPAWN] Night ${this.currentNightIndex} started - preparing ${this.config.wavesPerNight} waves`);
       }
+      this.verboseLog('SPAWN', 'Night began for enemy spawning', {
+        nightIndex: this.currentNightIndex,
+        wavesPerNight: this.config.wavesPerNight,
+      });
     }
 
     // Only spawn during night
@@ -62,6 +75,13 @@ export class EnemySpawnProcessor {
 
   private spawnWave(): void {
     const spawnedUnits: string[] = [];
+
+    this.verboseLog('SPAWN', 'Spawning enemy wave', {
+      nightIndex: this.currentNightIndex,
+      waveNumber: this.wavesSpawnedThisNight + 1,
+      enemiesPerWave: this.config.enemiesPerWave,
+      spawnPosition: this.config.spawnPosition,
+    });
 
     for (let i = 0; i < this.config.enemiesPerWave; i++) {
       const enemyType = this.selectEnemyType();
@@ -97,6 +117,12 @@ export class EnemySpawnProcessor {
     if (this.onSpawnCallback) {
       this.onSpawnCallback(this.config.enemiesPerWave);
     }
+
+    this.verboseLog('SPAWN', 'Wave spawn complete', {
+      waveNumber: this.wavesSpawnedThisNight + 1,
+      enemyIds: spawnedUnits,
+      tick: time.tick,
+    });
   }
 
   private selectEnemyType(): string {
