@@ -1,0 +1,29 @@
+gold:
+  base_income_per_tick: 0         # passive income (0 = disabled)
+  income_interval_ticks: 10       # how often passive income applies
+
+  kill_rewards:
+    grunt: 5
+    brute: 12
+    elite: 20
+
+  night_clear_bonus:
+    base: 20                      # flat bonus for surviving night
+    per_wall_remaining: 5         # bonus per wall still standing
+    per_castle_hp_percent: 0.2    # gold per 1% castle HP remaining
+  
+  per_enemy_retreated_penalty: 2  # gold penalty per enemy that retreats at dawn
+
+  repair_cost_per_hp: 0.1         # cost to repair 1 HP
+
+  structure_costs:
+    watch_tower:
+      build: 40
+      upgrade_1: 60
+      upgrade_2: 90
+    barricade:
+      build: 20
+      upgrade_1: 30
+
+  promotion_cost:
+    soldier_to_champion: 50

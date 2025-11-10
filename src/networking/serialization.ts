@@ -4,12 +4,18 @@ import { UnitRepository } from '../units';
 import { WorldState } from '../world';
 import { Structure } from '../structures/types';
 import { StructureRepository } from '../structures/StructureRepository';
+import { WorldTimeState } from '../world/time';
+import { PlayerEconomyState } from '../economy/types';
+import { WorldEvent as InternalWorldEvent } from '../events/types';
 import {
   SerializedUnit,
   SerializedStructure,
   SerializedTownState,
   SerializedWorldState,
   SerializedWorldDiff,
+  SerializedWorldTime,
+  SerializedEconomy,
+  WorldEvent,
 } from './protocol';
 
 export function serializeUnit(unit: Unit): SerializedUnit {
@@ -29,11 +35,27 @@ export function serializeStructure(structure: Structure): SerializedStructure {
     id: structure.id,
     type: structure.type,
     archetypeId: structure.archetypeId,
+    role: structure.role,
     position: { x: structure.position.x, y: structure.position.y },
     currentHealth: structure.stats.currentHealth,
     maxHealth: structure.stats.maxHealth,
     level: structure.stats.level,
     underConstruction: structure.underConstruction,
+  };
+}
+
+export function serializeTime(time: WorldTimeState): SerializedWorldTime {
+  return {
+    tick: time.tick,
+    dayIndex: time.dayIndex,
+    phase: time.phase,
+    phaseTick: time.phaseTick,
+  };
+}
+
+export function serializeEconomy(economy: PlayerEconomyState): SerializedEconomy {
+  return {
+    gold: economy.gold,
   };
 }
 
@@ -53,7 +75,8 @@ export function serializeWorldState(
   worldState: WorldState,
   unitRepository: UnitRepository,
   structureRepository: StructureRepository,
-  tick: number
+  tick: number,
+  events: InternalWorldEvent[] = []
 ): SerializedWorldState {
   const allUnits = unitRepository.getAll();
   const serializedUnits = allUnits.map((unit: Unit) => serializeUnit(unit));
@@ -65,9 +88,12 @@ export function serializeWorldState(
 
   return {
     tick,
+    time: serializeTime(townState.time),
+    economy: serializeEconomy(townState.economy),
     town: serializeTownState(townState),
     units: serializedUnits,
     structures: serializedStructures,
+    events: events as WorldEvent[],
   };
 }
 

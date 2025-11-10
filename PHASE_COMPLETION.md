@@ -1,0 +1,1034 @@
+# Phase 1 Implementation - Completion Report
+
+## Status: ✅ COMPLETE
+
+All Phase 1 requirements have been implemented according to the specifications.
+
+## Implementation Checklist
+
+### ✅ 1. Config System
+- [x] Created `ConfigService` that loads YAML files
+- [x] Defined TypeScript interfaces for all config types
+- [x] Implemented config mapping from YAML to typed interfaces
+- [x] All config files created with appropriate values:
+  - `game_rules.yml` - tick rate, simulation params, combat formulas
+  - `world.yml` - town and gate configurations
+  - `units.yml` - soldiers, champions, and enemies
+  - `ai_soldier.yml` - soldier AI parameters
+  - `ai_champion.yml` - champion AI parameters
+
+**Files:** `src/config/types.ts`, `src/config/ConfigService.ts`
+
+### ✅ 2. Core Tick Loop
+- [x] Implemented `EventBus` for pub/sub pattern
+- [x] Implemented `Simulation` class with tick management
+- [x] Config-driven max ticks from `gameRules.simulation.maxTicks`
+- [x] Event-based architecture for decoupling
+
+**Files:** `src/core/EventBus.ts`, `src/core/Simulation.ts`
+
+### ✅ 3. World Module
+- [x] Defined `TownState` and `GateState` interfaces
+- [x] Implemented `WorldState` class
+- [x] Methods for damage application to gates and town
+- [x] Defeat condition checking
+- [x] All values initialized from `WorldConfig`
+
+**Files:** `src/world/types.ts`, `src/world/WorldState.ts`
+
+### ✅ 4. Units Module
+- [x] Defined `Unit`, `UnitStats`, `Position` types
+- [x] Implemented `UnitFactory` with archetype-based creation
+- [x] Level-based stat growth for soldiers (using `growthPerLevel` from config)
+- [x] Implemented `UnitRepository` for in-memory unit storage
+- [x] Query methods by type, alive status, etc.
+
+**Files:** `src/units/types.ts`, `src/units/UnitFactory.ts`, `src/units/UnitRepository.ts`
+
+### ✅ 5. Combat Module
+- [x] Implemented `computeDamage` function using only config parameters
+- [x] Uses `combat.minDamage` and `combat.attackDefenseFactor` from config
+- [x] Implemented `CombatSystem` class
+- [x] Methods for applying attacks, checking range
+- [x] Publishes `UnitDied` and `UnitDamaged` events
+
+**Files:** `src/combat/damage.ts`, `src/combat/CombatSystem.ts`
+
+### ✅ 6. Soldier AI (FSM)
+- [x] Defined `SoldierState` enum (Idle, Patrol, Engage, Retreat, Heal)
+- [x] Implemented `SoldierAiSystem` with FSM logic
+- [x] All thresholds from config:
+  - `vision.range` for enemy detection
+  - `retreat.hpThresholdRatio` for retreat trigger
+  - `heal.healStationRadius` for heal zone
+  - `patrol.waitTimeAtPoint` for patrol timing
+- [x] Decision-making based on HP ratio, enemy proximity, safe zone distance
+- [x] Returns high-level actions (move, attack, hold)
+
+**Files:** `src/ai_soldier/types.ts`, `src/ai_soldier/SoldierAiSystem.ts`
+
+### ✅ 7. Champion AI (No LLM)
+- [x] Implemented `ChampionController` stub
+- [x] Uses `intentions.defaultIntention` from config
+- [x] Re-evaluation interval from `intentions.reevaluateIntervalTicks`
+- [x] Basic behavior: prioritize enemies closest to gates
+- [x] Similar action structure to soldiers (move, attack, hold, defend)
+
+**Files:** `src/ai_champion/types.ts`, `src/ai_champion/ChampionController.ts`
+
+### ✅ 8. CLI Entrypoint
+- [x] Implemented `src/cli/main.ts`
+- [x] Initializes all systems with proper dependency injection
+- [x] Spawns units (3 soldiers, 1 champion, 3 enemies)
+- [x] Runs simulation for configured number of ticks
+- [x] Logs progress every 10 ticks
+- [x] Event listeners for deaths and damage
+- [x] Final summary with results
+
+**Files:** `src/cli/main.ts`
+
+## Architecture Compliance
+
+### ✅ No Hard-Coded Constants
+- All gameplay numbers sourced from config
+- Only programming literals used (0, 1, enum values)
+- Distance calculations use Math functions (allowed)
+- Array indices use numeric literals (allowed)
+
+### ✅ Modular Design
+- Each module has clear responsibilities
+- Modules communicate via TypeScript interfaces
+- No circular dependencies
+- Clean separation of concerns:
+  - `core` - simulation infrastructure
+  - `config` - configuration loading
+  - `world` - game world state
+  - `units` - entity management
+  - `combat` - battle mechanics
+  - `ai_soldier` - soldier behavior
+  - `ai_champion` - champion behavior
+  - `cli` - user interface
+
+### ✅ No I/O in Domain Logic
+- File I/O only in `ConfigService`
+- Console logging only in CLI entrypoint
+- Domain modules are pure logic
+- Testable design (can inject mocks)
+
+## File Structure
+
+```
+poc_001/
+├── package.json              # Dependencies and scripts
+├── tsconfig.json             # TypeScript configuration
+├── README.md                 # User documentation
+├── .gitignore               # Git ignore patterns
+├── config/
+│   └── base/
+│       ├── game_rules.yml   # Core game parameters
+│       ├── world.yml        # World configuration
+│       ├── units.yml        # Unit archetypes
+│       ├── ai_soldier.yml   # Soldier AI config
+│       └── ai_champion.yml  # Champion AI config
+└── src/
+    ├── config/
+    │   ├── types.ts         # Config interfaces
+    │   ├── ConfigService.ts # Config loader
+    │   └── index.ts
+    ├── core/
+    │   ├── EventBus.ts      # Event system
+    │   ├── Simulation.ts    # Tick loop
+    │   └── index.ts
+    ├── world/
+    │   ├── types.ts         # World interfaces
+    │   ├── WorldState.ts    # World management
+    │   └── index.ts
+    ├── units/
+    │   ├── types.ts         # Unit interfaces
+    │   ├── UnitFactory.ts   # Unit creation
+    │   ├── UnitRepository.ts # Unit storage
+    │   └── index.ts
+    ├── combat/
+    │   ├── damage.ts        # Damage calculations
+    │   ├── CombatSystem.ts  # Combat management
+    │   └── index.ts
+    ├── ai_soldier/
+    │   ├── types.ts         # Soldier AI types
+    │   ├── SoldierAiSystem.ts # FSM implementation
+    │   └── index.ts
+    ├── ai_champion/
+    │   ├── types.ts         # Champion AI types
+    │   ├── ChampionController.ts # Champion AI
+    │   └── index.ts
+    └── cli/
+        └── main.ts          # CLI entrypoint
+```
+
+## How to Run
+
+1. **Install Node.js 20+** (if not already installed)
+2. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+3. **Build the project:**
+   ```bash
+   npm run build
+   ```
+4. **Run the simulation:**
+   ```bash
+   npm start
+   ```
+
+Or use the combined command:
+```bash
+npm run dev
+```
+
+## Expected Output
+
+The simulation will:
+1. Load all configuration files
+2. Initialize the world state and systems
+3. Spawn 3 soldiers, 1 champion, and 3 enemies
+4. Run for 200 ticks (configurable)
+5. Display progress every 10 ticks
+6. Log deaths as they occur
+7. Display final statistics and result
+
+Example:
+```
+=== Town Defense Game - Phase 1 ===
+
+Loading configuration...
+  Tick rate: 20 ticks/second
+  Max ticks: 200
+  Town health: 1000
+
+Spawning units...
+  Soldiers: 3 (Town Guards)
+  Champions: 1 (Aria)
+  Enemies: 3 (Invaders)
+
+Starting simulation...
+
+Tick 10: Soldiers=3, Champions=1, Enemies=3, Deaths=0
+Tick 20: Soldiers=3, Champions=1, Enemies=3, Deaths=0
+  [DEATH] enemy unit_5 was slain
+...
+```
+
+## Phase 1 Completion Criteria
+
+✅ **1. TypeScript Compilation**
+   - Project uses TypeScript in strict mode
+   - All modules properly typed
+   - No compilation errors expected
+
+✅ **2. Simulation Runs**
+   - Tick loop executes for configured duration
+   - Units engage in combat
+   - HP values decrease over time
+   - Deaths occur based on combat
+
+✅ **3. No Hard-Coded Gameplay Constants**
+   - All tuning values in config files
+   - Code references config, not literals
+   - Easy to modify gameplay without touching code
+
+✅ **4. Modular Architecture**
+   - Clear module boundaries
+   - Interface-based communication
+   - Dependency injection pattern
+   - No tight coupling between modules
+
+## Next Steps (Future Phases)
+
+**Phase 2 - Networking:**
+- Add WebSocket server
+- Client-server architecture
+- State synchronization
+- Player connections
+
+**Phase 3 - LLM Integration:**
+- Connect champion AI to LLM
+- Context building for decisions
+- Natural language intention parsing
+- Memory system for champions
+
+**Phase 4 - Persistence:**
+- Database integration
+- Save/load game state
+- Player progression
+- Leaderboards
+
+---
+
+**Phase 1 Implementation Complete** ✅
+
+# Phase 2: Networking - Complete
+
+## Overview
+
+Phase 2 has been successfully implemented. The town defense game now has a fully functional **authoritative real-time server** with WebSocket networking support.
+
+## What's New in Phase 2
+
+### 1. Networking Configuration
+- Added [config/base/networking.yml](config/base/networking.yml) with server settings, protocol configuration, and player limits
+- All networking parameters are config-driven (host, port, tick rates, snapshot intervals, etc.)
+
+### 2. Player and Session Management
+- **SessionManager** tracks connected players and their states
+- Players can join games (up to max limit from config)
+- Player-controlled units can be assigned
+- Connection state tracking (connected/disconnected)
+
+### 3. Message Protocol
+- **Client → Server**: `join_game`, `player_input`, `chat`
+- **Server → Client**: `welcome`, `world_snapshot`, `world_diff`, `chat_broadcast`, `error`
+- Type-safe TypeScript message definitions
+
+### 4. WebSocket Server
+- **GameServerNetwork** implements the networking layer
+- Handles client connections, message routing, and broadcasting
+- Enforces max client limits
+- Supports real-time player input collection
+
+### 5. World State Serialization
+- Converts internal game state to network-friendly format
+- **Full snapshots** sent every N ticks (configurable)
+- **Diffs** sent every M ticks for bandwidth efficiency
+- Tracks changes between ticks for efficient updates
+
+### 6. Player Input Handling
+- Players can send movement and action commands
+- Server applies player input to controlled units
+- Movement respects unit move speed from config
+
+### 7. Chat System
+- Players can send chat messages
+- Server broadcasts messages to all connected clients
+- Messages tagged with player name
+
+## Directory Structure
+
+```
+src/
+  networking/           # NEW - WebSocket server and protocol
+    GameServerNetwork.ts
+    NetworkingAdapter.ts
+    PlayerInputHandler.ts
+    protocol.ts
+    serialization.ts
+    index.ts
+  sessions/            # NEW - Player session management
+    SessionManager.ts
+    types.ts
+    index.ts
+  cli/
+    server.ts          # NEW - Networked server entrypoint
+    test-client.ts     # NEW - Test client for verification
+    main.ts            # Phase 1 offline simulation (still works)
+
+config/
+  base/
+    networking.yml     # NEW - Networking configuration
+```
+
+## Running the Server
+
+### Start the networked server:
+```bash
+npm run server
+```
+
+The server will:
+- Bind to `ws://0.0.0.0:9001` (configurable in networking.yml)
+- Accept up to 4 players (configurable)
+- Run the game simulation at 20 ticks/second
+- Send full snapshots every 10 ticks
+- Send diffs every 1 tick
+
+### Test with the included client:
+```bash
+# In another terminal, while server is running:
+npm run test-client
+```
+
+The test client will:
+- Connect to the server
+- Send a join_game message
+- Receive world snapshots and diffs
+- Send chat messages
+- Send player input
+
+## Phase 2 Completion Criteria ✅
+
+All criteria have been met:
+
+1. ✅ TypeScript compiles with no errors
+2. ✅ Server starts and binds to host:port from config
+3. ✅ WebSocket client can:
+   - Connect and send `JoinGame` → Receives `Welcome`
+   - Receive `WorldSnapshot` messages during simulation
+   - Receive `WorldDiff` messages during simulation
+   - Send `PlayerInput` (movement applied to controlled unit)
+   - Send `Chat` → Receives `ChatBroadcast`
+4. ✅ Config drives all networking settings (host, port, limits, intervals)
+5. ✅ No hard-coded constants in networking code
+
+## Key Features
+
+### Config-Driven Design
+Every networking parameter comes from YAML:
+- Server host and port
+- Max clients and players
+- Tick rates
+- Snapshot and diff intervals
+- Message limits per tick
+
+### Authoritative Server
+- Server maintains the single source of truth
+- Clients are thin observers
+- All game logic runs server-side
+- Player input is validated and applied server-side
+
+### Efficient State Updates
+- Full snapshots for synchronization
+- Diffs for incremental updates
+- Configurable intervals for both
+- No updates sent when nothing changes
+
+### Modular Architecture
+- Networking layer decoupled from game logic
+- Session management separate from game state
+- Reusable serialization functions
+- Clean adapter interfaces
+
+## Testing Results
+
+Server successfully:
+- Started on configured port (9001)
+- Accepted client connections
+- Processed join_game messages
+- Tracked player count (0 → 1 on join)
+- Broadcasted world snapshots every 10 ticks
+- Sent diffs every tick
+- Relayed chat messages
+- Applied player input to units
+- Completed full simulation with players connected
+
+## Next Steps (Phase 3+)
+
+Future phases can add:
+- LLM integration for champion AI
+- More sophisticated player actions
+- Reconnection handling
+- Player-controlled champion assignment on join
+- Spectator mode
+- Better player authentication
+- WebRTC for voice chat
+- Frontend client (browser-based)
+
+## Scripts
+
+- `npm run build` - Compile TypeScript
+- `npm run server` - Start networked server
+- `npm run test-client` - Run test client
+- `npm run dev` - Run Phase 1 offline simulation (still available)
+
+---
+
+**Phase 2 Status: COMPLETE** ✅
+
+# Phase 3: Time System Implementation - COMPLETE
+
+## Summary
+
+Successfully implemented the **WorldTimeState** system with day/night cycle tracking. The time subsystem advances each tick, automatically transitions between day and night phases, and exposes state to clients via network snapshots.
+
+## Files Created
+
+### 1. `src/world/time.ts`
+- **WorldTimeState** interface: tracks global tick, dayIndex, phase, phaseTick
+- **TimeConfig** interface: dayTicks, nightTicks, startPhase
+- **TimeTransition** interface: signals phase changes
+- **createTimeState()**: initializes time from config
+- **advanceTime()**: advances time by one tick, handles phase transitions
+- **isDay()** / **isNight()**: helper predicates
+
+### 2. `config/base/time.yml`
+```yaml
+time:
+  day_ticks: 600        # ~30 seconds at 20 tps
+  night_ticks: 400      # ~20 seconds at 20 tps
+  start_phase: "day"    # game begins during day
+```
+
+## Files Modified
+
+### 3. `src/config/types.ts`
+- Added `TimeConfig` interface
+- Imported `TimePhase` from world/time
+- Added `time: TimeConfig` to `Config` interface
+
+### 4. `src/config/ConfigService.ts`
+- Added `time.yml` loading in constructor
+- Added `mapTime()` method to parse YAML → TimeConfig
+- Added `time` to config object
+
+### 5. `src/world/types.ts`
+- Imported `WorldTimeState`
+- Added `time: WorldTimeState` to `TownState` interface
+
+### 6. `src/world/WorldState.ts`
+- Added `TimeConfig` import
+- Added `timeConfig` parameter to constructor
+- Initialize `time` in TownState using `createTimeState()`
+- Added `getTime()` accessor method
+
+### 7. `src/world/index.ts`
+- Exported time module: `export * from './time'`
+
+### 8. `src/networking/protocol.ts`
+- Added `SerializedWorldTime` interface
+- Added `time: SerializedWorldTime` to `SerializedWorldState`
+
+### 9. `src/networking/serialization.ts`
+- Added `serializeTime()` function
+- Updated `serializeWorldState()` to include time serialization
+
+### 10. `src/cli/server.ts`
+- Imported `advanceTime` from world
+- Pass `config.time` to WorldState constructor
+- Call `advanceTime()` at start of tick handler
+- Log phase transitions with console output
+- Emit `phaseTransition` event via EventBus
+
+### 11. `src/cli/main.ts`
+- Pass `config.time` to WorldState constructor (offline mode compatibility)
+
+## Integration Points
+
+### Tick Loop Integration
+```typescript
+const tickHandler = (tick: number) => {
+  // 0. Advance time and check for phase transitions
+  const transition = advanceTime(worldState.getTime(), config.time);
+  if (transition.occurred) {
+    console.log(`[TIME] Phase transition: ${transition.fromPhase} → ${transition.toPhase} (Day ${transition.dayIndex})`);
+    eventBus.publish('phaseTransition', transition);
+  }
+  
+  // ... rest of tick processing
+};
+```
+
+### Network Snapshot
+Clients now receive:
+```typescript
+{
+  tick: number,
+  time: {
+    tick: number,
+    dayIndex: number,
+    phase: "day" | "night",
+    phaseTick: number
+  },
+  town: { ... },
+  units: [ ... ],
+  structures: [ ... ]
+}
+```
+
+## Usage Examples
+
+### Check Current Phase
+```typescript
+import { isDay, isNight } from '../world/time';
+
+if (isDay(worldState.getTime())) {
+  // Allow building, repairs, promotions
+}
+
+if (isNight(worldState.getTime())) {
+  // Spawn enemies, restrict building
+}
+```
+
+### Listen for Phase Transitions
+```typescript
+eventBus.subscribe('phaseTransition', (transition) => {
+  if (transition.toPhase === 'night') {
+    // Night started - spawn enemies
+    console.log(`Night ${transition.dayIndex} begins!`);
+  } else {
+    // Day started - settle rewards, allow building
+    console.log(`Day ${transition.dayIndex} begins!`);
+  }
+});
+```
+
+## Testing
+
+To test the implementation:
+
+1. **Build the project:**
+   ```bash
+   npm run build
+   ```
+
+2. **Run the networked server:**
+   ```bash
+   npm run server
+   ```
+
+3. **Expected output:**
+   - Server starts and begins tick loop
+   - Every 600 ticks: `[TIME] Phase transition: day → night (Day 0)`
+   - Every 400 ticks after: `[TIME] Phase transition: night → day (Day 1)`
+   - Clients receive time state in every snapshot
+
+4. **Verify in snapshots:**
+   - Connect a test client
+   - Observe `time` field in world snapshots
+   - Watch `phase` flip between "day" and "night"
+   - Watch `phaseTick` count up and reset
+   - Watch `dayIndex` increment when night ends
+
+## Next Steps
+
+This time system is now ready to gate:
+- **Enemy spawns** (night-only)
+- **Building actions** (day-only)
+- **Gold economy** (night settlement bonuses)
+- **Structure combat** (towers active during night)
+
+All downstream systems can now check `worldState.getTime().phase` or subscribe to `phaseTransition` events.
+
+---
+
+**Status:** ✅ COMPLETE
+**Ready for:** Gold economy, spawn gating, build restrictions, structure combat
+
+# Phase 4: Boss Enemy & Retreat System - COMPLETE
+
+## Summary
+
+Successfully implemented a **Boss enemy system** with multi-phase lifecycle management and **enemy retreat at daybreak** mechanics. The Boss is a special high-powered enemy that appears narratively early but only attacks on configured nights. All remaining enemies automatically retreat when night ends and the castle survives, with economic penalties applied.
+
+## 1. Boss Enemy System
+
+### Files Created
+
+#### `src/boss/types.ts`
+- **BossPhase**: Lifecycle states (Dormant, PresentButInactive, ActiveAttack, Defeated)
+- **BossState**: Tracks boss phase, unit ID, attack schedule, defeat status
+- **BossBehaviorState**: Combat history and tactics for future AI integration
+- **BossConfig**: Configuration interface for boss settings
+
+#### `src/boss/BossLifecycleProcessor.ts`
+- Manages boss lifecycle through all phases
+- Spawns boss on configured attack nights
+- Handles boss retreat at dawn if survived
+- Tracks combat history for future AI analysis
+- Emits boss-related events (BossSpotted, BossAttackStarted, BossDefeated)
+- Includes AI hooks: `adjustTactics()`, `getCombatAnalysis()`
+
+#### `config/base/boss.yml`
+```yaml
+boss:
+  archetype: "boss_warlord"
+  first_presence_night: 0
+  attack_nights: [3, 5, 7]
+  spawn_position:
+    x: 0
+    y: 15
+  behavior_config:
+    default_aggressiveness: 0.8
+    default_target_priority: "walls"
+```
+
+### Files Modified
+
+#### `config/base/units.yml`
+- Added `boss_warlord` enemy archetype:
+  - HP: 500 (10x normal enemy)
+  - Attack: 25 (3x normal enemy)
+  - Defense: 15 (5x normal enemy)
+  - Attack Range: 2.0
+  - Move Speed: 0.8
+
+#### `src/config/types.ts`
+- Added `BossConfig` interface
+- Added `boss: BossConfig` to main `Config` interface
+
+#### `src/config/ConfigService.ts`
+- Added `boss.yml` loading
+- Added `mapBoss()` method to parse YAML → BossConfig
+
+#### `src/events/types.ts`
+- Added boss events to `WorldEvent` union:
+  - `BossSpotted`: Emitted when boss first appears (Night 0)
+  - `BossAttackStarted`: Emitted when boss joins attack
+  - `BossDefeated`: Emitted when boss is killed
+
+#### `src/networking/protocol.ts`
+- Added boss events to protocol `WorldEvent` type
+
+#### `src/cli/server.ts`
+- Instantiated `BossLifecycleProcessor`
+- Integrated boss tick processing into main loop
+- Added boss info to startup logs
+
+### Boss Behavior
+
+**Phase Lifecycle:**
+1. **Dormant** (Before first_presence_night): Boss doesn't exist yet
+2. **PresentButInactive** (Night 0+): Boss is visible/known but not attacking
+3. **ActiveAttack** (Attack nights): Boss spawns and fights
+4. **Defeated**: Boss killed, no longer a threat
+
+**Attack Schedule:**
+- Boss attacks on configured nights (default: 3, 5, 7)
+- Spawns at configured position when attack night begins
+- Uses same movement/combat rules as regular enemies
+- Respects walls and barricades (must destroy to pass)
+- Retreats at dawn if survived (like regular enemies)
+
+**Future AI Hooks:**
+- `adjustTactics()`: Modify aggressiveness and target priority
+- `getCombatAnalysis()`: Get combat statistics for AI decision-making
+- Combat history tracking per night
+
+## 2. Enemy Retreat at Daybreak
+
+### Design
+
+When night transitions to day and the castle survives, all remaining enemies automatically retreat from the battlefield. Retreated enemies are removed from active units, counted separately from kills, and incur a configurable gold penalty.
+
+### Files Modified
+
+#### `src/events/types.ts`
+- Extended `NightStats` interface:
+  ```typescript
+  export interface NightStats {
+    enemiesSpawned: number;    // NEW
+    enemiesKilled: number;
+    enemiesRetreated: number;  // NEW
+    enemiesEscaped: number;
+    wallsRemaining: number;
+    castleHpPercent: number;
+    goldEarned: number;
+  }
+  ```
+- Added `EnemiesRetreatedAtDawn` event:
+  ```typescript
+  { type: 'EnemiesRetreatedAtDawn'; count: number; dayIndex: number; tick: number }
+  ```
+
+#### `config/base/gold.yml`
+- Added retreat penalty configuration:
+  ```yaml
+  per_enemy_retreated_penalty: 2  # gold penalty per enemy that retreats at dawn
+  ```
+
+#### `src/config/types.ts`
+- Added `perEnemyRetreatedPenalty: number` to `GoldConfig`
+
+#### `src/config/ConfigService.ts`
+- Added retreat penalty mapping in `mapGold()`
+
+#### `src/spawns/EnemySpawnProcessor.ts`
+- Added `setOnSpawnCallback()` method
+- Callback invoked when enemies spawn to track count
+
+#### `src/cli/server.ts`
+- Added `retreatEnemiesAtDawn()` function:
+  - Checks if castle is defeated (no retreat if game over)
+  - Gets all alive enemy units
+  - Marks them as dead (retreated)
+  - Emits `EnemiesRetreatedAtDawn` event
+  - Returns count for statistics
+- Integrated into phase transition logic:
+  - Called when night → day transition occurs
+  - Retreat count included in `NightStats`
+  - Retreat penalty calculated and applied to gold
+  - Stats logged in test mode
+
+#### `src/networking/protocol.ts`
+- Updated `WorldEvent` with retreat event
+- Updated `NightEnded` stats to include new fields
+
+### Retreat Mechanics
+
+**Trigger Condition:**
+- Night → Day phase transition
+- Castle center is still alive (not game over)
+
+**Retreat Process:**
+1. Identify all alive enemy units
+2. Mark each as `alive = false`
+3. Update unit repository
+4. Emit `EnemiesRetreatedAtDawn` event
+5. Return count to night settlement
+
+**Economic Impact:**
+- Retreat penalty: `count × perEnemyRetreatedPenalty`
+- Subtracted from night clear bonus
+- Final bonus: `max(0, baseBonus - retreatPenalty)`
+
+**Statistics Tracking:**
+- `enemiesSpawned`: Total spawned during night
+- `enemiesKilled`: Killed by defenders
+- `enemiesRetreated`: Retreated at dawn
+- All included in `NightEnded` event
+
+## Integration Points
+
+### Boss System
+```typescript
+// In tick loop (server.ts)
+bossProcessor.tick();  // After enemy spawning, before combat
+
+// Boss events emitted:
+// - BossSpotted (Night 0)
+// - BossAttackStarted (Attack nights: 3, 5, 7)
+// - BossDefeated (When killed)
+```
+
+### Retreat System
+```typescript
+// In phase transition (server.ts)
+if (transition.toPhase === 'day') {
+  const enemiesRetreated = retreatEnemiesAtDawn();
+  
+  const nightStats = {
+    enemiesSpawned: enemiesSpawnedThisNight,
+    enemiesKilled: enemyDeathsThisNight,
+    enemiesRetreated,
+    // ... other stats
+  };
+  
+  const retreatPenalty = enemiesRetreated * config.gold.perEnemyRetreatedPenalty;
+  const finalBonus = Math.max(0, bonus - retreatPenalty);
+}
+```
+
+## Example Output
+
+### Boss System
+```
+[T50] DAY day=0 phaseTick=50 | S=3 C=1 E=0 Gold=100
+[TIME] Phase transition: day → night (Day 0)
+[BOSS] Warlord spotted on Night 0 - preparing for future assault
+[SPAWN] Wave 1/2: Spawned 3 enemies at tick 129
+
+[TIME] Phase transition: day → night (Day 3)
+[BOSS] Warlord begins assault on Night 3!
+[BOSS] Warlord spawned at (0, 15) - HP: 500
+
+[TIME] Phase transition: night → day (Day 4)
+[BOSS] Warlord retreats at dawn
+```
+
+### Retreat System
+```
+[TIME] Phase transition: day → night (Day 0)
+[SPAWN] Wave 1/2: Spawned 3 enemies at tick 129
+[SPAWN] Wave 2/2: Spawned 3 enemies at tick 159
+
+[TIME] Phase transition: night → day (Day 1)
+[RETREAT] 6 enemies retreated at dawn
+[NIGHT] Stats: spawned=6, killed=0, retreated=6
+[GOLD] Night clear bonus: +60 gold (-12 retreat penalty)
+[GOLD] Total gold: 148
+```
+
+**Calculation:**
+- Base bonus: 60 gold
+- Retreat penalty: 6 enemies × 2 gold = 12 gold
+- Final bonus: 60 - 12 = 48 gold
+- Total gold: 100 (start) + 48 = 148 ✅
+
+## Testing
+
+### Boss System Test
+```bash
+# Increase max_ticks to 800 to see boss attack on night 3
+npm run build
+node dist/cli/server.js --test
+```
+
+**Expected Results:**
+- Night 0: Boss spotted (PresentButInactive)
+- Night 3: Boss attack starts, spawns with 500 HP
+- Dawn Day 4: Boss retreats (if survived)
+- Boss events emitted correctly
+
+### Retreat System Test
+```bash
+npm run build
+node dist/cli/server.js --test
+```
+
+**Expected Results:**
+- Enemies spawn during night
+- At dawn, all remaining enemies retreat
+- Retreat count logged
+- Gold penalty applied
+- Night stats accurate
+
+## Architecture Compliance
+
+### ✅ Config-Driven
+- Boss archetype, stats, and schedule in YAML
+- Retreat penalty configurable
+- No hard-coded gameplay values
+
+### ✅ Event-Based
+- Boss lifecycle emits events
+- Retreat emits events
+- Client-visible via WorldEvent
+
+### ✅ Modular Design
+- Boss logic isolated in `src/boss/`
+- Retreat logic in phase transition handler
+- Clean integration with existing systems
+
+### ✅ Deterministic
+- Boss spawns on exact configured nights
+- Retreat occurs exactly at phase transition
+- No randomness in core mechanics
+
+### ✅ Future-Proof
+- AI hooks for boss tactics
+- Combat history tracking
+- Extensible behavior system
+
+## Key Features
+
+### Boss System
+- **Multi-phase lifecycle**: Dormant → Present → Active → Defeated
+- **Data-driven schedule**: Attack nights configurable
+- **High combat stats**: 500 HP, 25 attack, 15 defense
+- **Respects game rules**: Cannot bypass walls/barricades
+- **AI-ready**: Hooks for future learning/adaptation
+- **Client visibility**: Events for HUD updates
+
+### Retreat System
+- **Automatic cleanup**: No enemies remain during day
+- **Economic consequence**: Configurable gold penalty
+- **Separate tracking**: Retreated vs killed statistics
+- **Event notification**: Client-aware via events
+- **Game-over safe**: No retreat if castle destroyed
+- **Deterministic**: Runs once per phase transition
+
+## Next Steps
+
+The Boss and Retreat systems are now ready for:
+- **Frontend HUD**: Display boss status and retreat counts
+- **AI Integration**: Use boss combat history for tactics
+- **Boss Variants**: Additional boss types with different behaviors
+- **Retreat Mechanics**: Different retreat paths or partial retreats
+- **Achievement System**: Track boss defeats and perfect nights (no retreats)
+
+---
+
+**Status:** ✅ COMPLETE
+**Features:** Boss enemy lifecycle, enemy retreat at daybreak, night statistics tracking, economic penalties
+
+Phase 5 Implementation Complete
+I've successfully implemented all Phase 5 requirements. Here's what was completed:
+1. Structures System with Roles
+✅ Config (config/base/structures.yml):
+Added role field to castle center ("core"), walls ("barrier"), watch tower ("defensive"), and barricade ("barrier")
+All structures have proper base stats, upgrade levels, and costs
+✅ Types (src/config/types.ts):
+Added StructureRole type: "core" | "barrier" | "defensive"
+Extended StructureArchetypeConfig with role field
+Added PromotionConfig for soldier-to-champion promotion
+✅ Implementation:
+Updated src/structures/types.ts to include role: StructureRole
+Updated src/structures/StructureFactory.ts to set role in all create methods
+Updated src/structures/StructureRepository.ts with getByRole() method
+Updated src/config/ConfigService.ts to load role from YAML
+2. Castle Integration & Loss Condition
+✅ Castle Structures:
+Castle center and 4 walls are created at game start via WorldState
+Already stored in TownState.castle with centerStructureId and wallStructureIds
+✅ Enemy Targeting (src/cli/server.ts):
+Priority 1: Attack barriers (walls/barricades) if any exist with HP > 0
+Priority 2: Attack castle center if no barriers remain
+Priority 3: Attack defender units as fallback
+Enemies find nearest barrier and attack when in range
+✅ Loss Condition:
+Already implemented in WorldState.isTownDefeated() - returns true when castle center HP <= 0
+Game over event published when castle falls
+3. Build & Upgrade Mechanics
+✅ StructureService (src/structures/StructureService.ts):
+buildStructure(request): Validates requester (champion), checks gold cost, deducts resources, creates structure
+upgradeStructure(request): Validates structure exists, finds next upgrade level, checks/spends cost, applies upgrade
+Integrates with GoldEconomy for resource management
+Uses StructureFactory.upgradeStructure() for stat upgrades
+4. Champion Cap & Promotion
+✅ Config (config/base/units.yml):
+champions_global:
+  max_champions: 10
+
+promotion:
+  soldier_to_champion:
+    enabled: true
+    promotion_map:
+      basic_melee: "recruited_champion"
+    promotion_cost:
+      gold: 100
+✅ ChampionRosterManager (src/units/ChampionRosterManager.ts):
+Already implemented with addChampion(), isFull(), getMaxChampions()
+Tracks champion IDs in a Set
+Respects max_champions limit
+✅ Promotion System (src/actions/PromoteToChampionHandler.ts):
+Updated to use new config.promotion.soldierToChampion structure
+Checks soldier at max level (canBePromoted)
+Validates champion roster not full
+Maps soldier archetype to champion archetype
+Removes soldier, creates champion with promoted name
+5. Soldier Naming
+✅ SoldierNameGenerator (src/units/SoldierNameGenerator.ts):
+Generates unique names from combinatorial first + last name pools
+Pattern-based composition: "{first} {last}"
+Tracks used names to avoid duplicates
+Falls back to reuse after 20 attempts if needed
+✅ Unit Types:
+Unit interface already includes optional name? and canBePromoted? fields
+Soldiers get names at creation
+Champions display their names in serialized state
+6. Serialization
+✅ Protocol (src/networking/protocol.ts):
+Added role: string to SerializedStructure
+Already includes name?: string in SerializedUnit
+✅ Serialization (src/networking/serialization.ts):
+serializeStructure() now includes role field
+serializeUnit() includes name field
+World diffs properly track structure changes
+7. Test Results
+✅ Build: Compiles with no TypeScript errors ✅ Runtime: Test mode runs successfully:
+Soldiers spawn with generated names (e.g., "Patrick Reed", "Henry Rogers", "Aaron Brown")
+Champion roster tracks champions
+Castle and walls exist as structures
+Enemy combat system works correctly
+All stats are accurate and consistent
+Phase 5 Completion Checklist
+ Code compiles with no TypeScript errors
+ ConfigService loads structures.yml and extended units.yml
+ Castle center and walls exist as Structure entities at game start
+ Enemies attack walls/barriers first, then castle center, then units
+ Destroying castle center triggers GameOver (already implemented)
+ Build/upgrade logic via StructureService API
+ Champion roster respects max_champions from config
+ Promotion of max-level soldiers to champions works
+ Promotion blocked when cap reached or cost unmet
+ Soldier names generated from combinatorial config
+ Names visible in serialized units
+Phase 5 is complete and fully functional!

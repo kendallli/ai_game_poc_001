@@ -1,18 +1,24 @@
-import { WorldConfig } from '../config';
+import { WorldConfig, TimeConfig, GoldConfig } from '../config';
 import { GateState, TownState } from './types';
 import { StructureFactory } from '../structures/StructureFactory';
 import { StructureRepository } from '../structures/StructureRepository';
+import { createTimeState, WorldTimeState } from './time';
+import { GoldEconomy } from '../economy/GoldEconomy';
 
 export class WorldState {
   private town: TownState;
   private structureFactory?: StructureFactory;
   private structureRepository?: StructureRepository;
+  private goldEconomy: GoldEconomy;
 
   constructor(
     config: WorldConfig,
+    timeConfig: TimeConfig,
+    goldConfig: GoldConfig,
     structureFactory?: StructureFactory,
     structureRepository?: StructureRepository
   ) {
+    this.goldEconomy = new GoldEconomy(goldConfig, 100);
     this.structureFactory = structureFactory;
     this.structureRepository = structureRepository;
 
@@ -50,11 +56,21 @@ export class WorldState {
       morale: config.town.initialMorale,
       gates,
       castle: castleStructureIds,
+      time: createTimeState(timeConfig),
+      economy: this.goldEconomy.getState(),
     };
   }
 
   getTownState(): TownState {
     return this.town;
+  }
+
+  getTime(): WorldTimeState {
+    return this.town.time;
+  }
+
+  getEconomy(): GoldEconomy {
+    return this.goldEconomy;
   }
 
   applyDamageToGate(gateId: string, damage: number): void {

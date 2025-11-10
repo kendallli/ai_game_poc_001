@@ -1,0 +1,4 @@
+time:
+  day_ticks: 600        # ~30 seconds at 20 tps
+  night_ticks: 400      # ~20 seconds at 20 tps
+  start_phase: "day"    # game begins during day

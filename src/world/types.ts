@@ -1,3 +1,6 @@
+import { WorldTimeState } from './time';
+import { PlayerEconomyState } from '../economy/types';
+
 export interface GateState {
   id: string;
   maxHealth: number;
@@ -14,4 +17,6 @@ export interface TownState {
   morale: number;
   gates: GateState[]; // Deprecated: kept for backward compatibility
   castle: CastleState;
+  time: WorldTimeState;
+  economy: PlayerEconomyState;
 }

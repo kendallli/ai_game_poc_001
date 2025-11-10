@@ -1,0 +1,10 @@
+boss:
+  archetype: "boss_warlord"
+  first_presence_night: 0
+  attack_nights: [3, 5, 7]
+  spawn_position:
+    x: 0
+    y: 15
+  behavior_config:
+    default_aggressiveness: 0.8
+    default_target_priority: "walls"

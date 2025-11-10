@@ -38,7 +38,7 @@ export class PromoteToChampionHandler {
     }
 
     // 5. Determine champion archetype from promotion map
-    const championArchetypeId = this.config.promotionMap[soldier.archetypeId];
+    const championArchetypeId = this.config.promotion.soldierToChampion.promotionMap[soldier.archetypeId];
     if (!championArchetypeId) {
       return {
         success: false,

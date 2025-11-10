@@ -18,6 +18,7 @@ export class StructureFactory {
       id: `structure_${this.nextId++}`,
       type: 'castle_center',
       archetypeId: archetype.id || 'castle_center',
+      role: archetype.role,
       stats: {
         maxHealth,
         currentHealth: maxHealth,
@@ -28,6 +29,8 @@ export class StructureFactory {
       underConstruction: false,
       constructionTicksRemaining: 0,
       ownerPlayerId: null,
+      blocksMovement: archetype.blocksMovement ?? false,
+      combat: undefined,
     };
   }
 
@@ -42,6 +45,7 @@ export class StructureFactory {
       id: `structure_${this.nextId++}`,
       type: 'castle_wall',
       archetypeId: archetype.id || 'castle_wall',
+      role: archetype.role,
       stats: {
         maxHealth,
         currentHealth: maxHealth,
@@ -52,6 +56,8 @@ export class StructureFactory {
       underConstruction: false,
       constructionTicksRemaining: 0,
       ownerPlayerId: null,
+      blocksMovement: archetype.blocksMovement ?? true,
+      combat: undefined,
     };
   }
 
@@ -73,10 +79,19 @@ export class StructureFactory {
     const maxHealth = archetype.baseStats.maxHealth;
     const armor = archetype.baseStats.armor;
 
+    const combat = archetype.combat ? {
+      damage: archetype.combat.attackDamage,
+      range: archetype.combat.attackRange,
+      attackCooldownTicks: archetype.combat.attackCooldownTicks,
+      cooldown: 0,
+      targetPriority: archetype.combat.targetPriority as 'nearest_enemy' | 'strongest' | 'weakest',
+    } : undefined;
+
     return {
       id: `structure_${this.nextId++}`,
       type: 'buildable',
       archetypeId,
+      role: archetype.role,
       stats: {
         maxHealth,
         currentHealth: 0, // Starts at 0, will be set to max when construction completes
@@ -87,6 +102,8 @@ export class StructureFactory {
       underConstruction: true,
       constructionTicksRemaining: buildConfig.buildTimeTicks,
       ownerPlayerId,
+      blocksMovement: archetype.blocksMovement ?? false,
+      combat,
     };
   }
 

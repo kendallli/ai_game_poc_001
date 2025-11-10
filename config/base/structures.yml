@@ -2,6 +2,7 @@ castle:
   center:
     id: "castle_center"
     display_name: "Castle Keep"
+    role: "core"
     base_stats:
       max_health: 2000
       armor: 10
@@ -25,9 +26,11 @@ castle:
   wall_segment:
     id: "castle_wall"
     display_name: "Castle Wall"
+    role: "barrier"
     base_stats:
       max_health: 300
       armor: 5
+    blocks_movement: true
     upgrade_levels:
       - level: 1
         max_health_bonus: 0
@@ -43,9 +46,16 @@ castle:
 buildable_structures:
   watch_tower:
     display_name: "Watch Tower"
+    role: "defensive"
     base_stats:
       max_health: 250
       armor: 3
+    blocks_movement: false
+    combat:
+      attack_damage: 8
+      attack_range: 6
+      attack_cooldown_ticks: 3
+      target_priority: "nearest_enemy"
     provides:
       vision_range_bonus: 4.0
       attack_slot_count: 1
@@ -62,9 +72,11 @@ buildable_structures:
 
   barricade:
     display_name: "Barricade"
+    role: "barrier"
     base_stats:
       max_health: 150
       armor: 1
+    blocks_movement: true
     build:
       cost:
         gold: 40

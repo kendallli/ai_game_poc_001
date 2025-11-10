@@ -10,6 +10,10 @@ import {
   AiChampionConfig,
   NetworkingConfig,
   StructuresConfig,
+  TimeConfig,
+  GoldConfig,
+  SpawnConfig,
+  BossConfig,
 } from './types';
 
 export class ConfigService {
@@ -25,6 +29,10 @@ export class ConfigService {
     const aiChampionRaw = this.loadYaml(path.join(baseDir, 'ai_champion.yml'));
     const networkingRaw = this.loadYaml(path.join(baseDir, 'networking.yml'));
     const structuresRaw = this.loadYaml(path.join(baseDir, 'structures.yml'));
+    const timeRaw = this.loadYaml(path.join(baseDir, 'time.yml'));
+    const goldRaw = this.loadYaml(path.join(baseDir, 'gold.yml'));
+    const spawnsRaw = this.loadYaml(path.join(baseDir, 'spawns.yml'));
+    const bossRaw = this.loadYaml(path.join(baseDir, 'boss.yml'));
 
     this.config = {
       gameRules: this.mapGameRules(gameRulesRaw),
@@ -34,6 +42,10 @@ export class ConfigService {
       aiChampion: this.mapAiChampion(aiChampionRaw),
       networking: this.mapNetworking(networkingRaw),
       structures: this.mapStructures(structuresRaw),
+      time: this.mapTime(timeRaw),
+      gold: this.mapGold(goldRaw),
+      spawns: this.mapSpawns(spawnsRaw),
+      boss: this.mapBoss(bossRaw),
     };
   }
 
@@ -94,7 +106,13 @@ export class ConfigService {
           pattern: raw.soldiers_naming?.format?.pattern || '{first} {last}',
         },
       },
-      promotionMap: raw.promotion_map || {},
+      promotion: {
+        soldierToChampion: {
+          enabled: raw.promotion?.soldier_to_champion?.enabled ?? true,
+          promotionMap: raw.promotion?.soldier_to_champion?.promotion_map || {},
+          promotionCost: raw.promotion?.soldier_to_champion?.promotion_cost || {},
+        },
+      },
     };
   }
 
@@ -213,10 +231,18 @@ export class ConfigService {
     return {
       id: raw.id,
       displayName: raw.display_name,
+      role: raw.role || 'defensive',
       baseStats: {
         maxHealth: raw.base_stats.max_health,
         armor: raw.base_stats.armor,
       },
+      blocksMovement: raw.blocks_movement ?? false,
+      combat: raw.combat ? {
+        attackDamage: raw.combat.attack_damage,
+        attackRange: raw.combat.attack_range,
+        attackCooldownTicks: raw.combat.attack_cooldown_ticks,
+        targetPriority: raw.combat.target_priority,
+      } : undefined,
       build: raw.build ? {
         cost: raw.build.cost,
         buildTimeTicks: raw.build.build_time_ticks,
@@ -240,5 +266,64 @@ export class ConfigService {
       result[key] = this.mapStructureArchetype(value);
     }
     return result;
+  }
+
+  private mapTime(raw: any): TimeConfig {
+    return {
+      dayTicks: raw.time.day_ticks,
+      nightTicks: raw.time.night_ticks,
+      startPhase: raw.time.start_phase,
+    };
+  }
+
+  private mapGold(raw: any): GoldConfig {
+    return {
+      baseIncomePerTick: raw.gold.base_income_per_tick,
+      incomeIntervalTicks: raw.gold.income_interval_ticks,
+      killRewards: raw.gold.kill_rewards,
+      nightClearBonus: {
+        base: raw.gold.night_clear_bonus.base,
+        perWallRemaining: raw.gold.night_clear_bonus.per_wall_remaining,
+        perCastleHpPercent: raw.gold.night_clear_bonus.per_castle_hp_percent,
+      },
+      perEnemyRetreatedPenalty: raw.gold.per_enemy_retreated_penalty,
+      repairCostPerHp: raw.gold.repair_cost_per_hp,
+      structureCosts: raw.gold.structure_costs,
+      promotionCost: {
+        soldierToChampion: raw.gold.promotion_cost.soldier_to_champion,
+      },
+    };
+  }
+
+  private mapSpawns(raw: any): SpawnConfig {
+    return {
+      wavesPerNight: raw.spawns.waves_per_night,
+      enemiesPerWave: raw.spawns.enemies_per_wave,
+      spawnIntervalTicks: raw.spawns.spawn_interval_ticks,
+      spawnPosition: {
+        x: raw.spawns.spawn_position.x,
+        y: raw.spawns.spawn_position.y,
+      },
+      enemyTypes: raw.spawns.enemy_types.map((type: any) => ({
+        archetype: type.archetype,
+        weight: type.weight,
+      })),
+    };
+  }
+
+  private mapBoss(raw: any): BossConfig {
+    return {
+      archetype: raw.boss.archetype,
+      firstPresenceNight: raw.boss.first_presence_night,
+      attackNights: raw.boss.attack_nights,
+      spawnPosition: {
+        x: raw.boss.spawn_position.x,
+        y: raw.boss.spawn_position.y,
+      },
+      behaviorConfig: {
+        defaultAggressiveness: raw.boss.behavior_config.default_aggressiveness,
+        defaultTargetPriority: raw.boss.behavior_config.default_target_priority,
+      },
+    };
   }
 }

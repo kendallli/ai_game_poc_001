@@ -43,6 +43,15 @@ enemies:
       defense: 3
       attack_range: 1.0
       move_speed: 1.0
+  
+  boss_warlord:
+    display_name: "Warlord (Boss)"
+    base_stats:
+      hp: 500
+      attack: 25
+      defense: 15
+      attack_range: 2.0
+      move_speed: 0.8
 
 champions_global:
   max_champions: 10
@@ -164,5 +173,10 @@ soldiers_naming:
   format:
     pattern: "{first} {last}"
 
-promotion_map:
-  basic_melee: "recruited_champion"
+promotion:
+  soldier_to_champion:
+    enabled: true
+    promotion_map:
+      basic_melee: "recruited_champion"
+    promotion_cost:
+      gold: 100

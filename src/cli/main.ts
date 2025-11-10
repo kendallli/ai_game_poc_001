@@ -20,7 +20,7 @@ function main() {
   console.log(`  Town health: ${config.world.town.baseHealth}\n`);
 
   const eventBus = new EventBus();
-  const worldState = new WorldState(config.world);
+  const worldState = new WorldState(config.world, config.time, config.gold);
   const unitFactory = new UnitFactory(config.units);
   const unitRepo = new UnitRepository();
   const combatSystem = new CombatSystem(

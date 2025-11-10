@@ -1,0 +1,10 @@
+spawns:
+  waves_per_night: 2
+  enemies_per_wave: 3
+  spawn_interval_ticks: 30  # ticks between waves
+  spawn_position:
+    x: 0
+    y: 15
+  enemy_types:
+    - archetype: "grunt"
+      weight: 3

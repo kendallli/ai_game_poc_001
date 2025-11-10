@@ -1,3 +1,5 @@
+import { TimePhase } from '../world/time';
+
 export interface GameRulesConfig {
   tickRate: number;
   simulation: {
@@ -47,13 +49,21 @@ export interface SoldiersNamingConfig {
   };
 }
 
+export interface PromotionConfig {
+  soldierToChampion: {
+    enabled: boolean;
+    promotionMap: Record<string, string>;
+    promotionCost: Record<string, number>;
+  };
+}
+
 export interface UnitsConfig {
   soldiers: Record<string, SoldierArchetypeConfig>;
   champions: Record<string, ChampionArchetypeConfig>;
   enemies: Record<string, EnemyArchetypeConfig>;
   championsGlobal: ChampionsGlobalConfig;
   soldiersNaming: SoldiersNamingConfig;
-  promotionMap: Record<string, string>;
+  promotion: PromotionConfig;
 }
 
 export interface AiSoldierConfig {
@@ -111,6 +121,8 @@ export interface NetworkingConfig {
   players: PlayersConfig;
 }
 
+export type StructureRole = "core" | "barrier" | "defensive";
+
 export interface StructureStatsConfig {
   maxHealth: number;
   armor: number;
@@ -131,7 +143,15 @@ export interface BuildConfig {
 export interface StructureArchetypeConfig {
   id?: string;
   displayName: string;
+  role: StructureRole;
   baseStats: StructureStatsConfig;
+  blocksMovement?: boolean;
+  combat?: {
+    attackDamage: number;
+    attackRange: number;
+    attackCooldownTicks: number;
+    targetPriority: string;
+  };
   build?: BuildConfig;
   upgradeLevels: StructureUpgradeLevelConfig[];
   provides?: {
@@ -148,6 +168,48 @@ export interface StructuresConfig {
   buildableStructures: Record<string, StructureArchetypeConfig>;
 }
 
+export interface TimeConfig {
+  dayTicks: number;
+  nightTicks: number;
+  startPhase: TimePhase;
+}
+
+export interface GoldConfig {
+  baseIncomePerTick: number;
+  incomeIntervalTicks: number;
+  killRewards: Record<string, number>;
+  nightClearBonus: {
+    base: number;
+    perWallRemaining: number;
+    perCastleHpPercent: number;
+  };
+  perEnemyRetreatedPenalty: number;
+  repairCostPerHp: number;
+  structureCosts: Record<string, Record<string, number>>;
+  promotionCost: {
+    soldierToChampion: number;
+  };
+}
+
+export interface SpawnConfig {
+  wavesPerNight: number;
+  enemiesPerWave: number;
+  spawnIntervalTicks: number;
+  spawnPosition: { x: number; y: number };
+  enemyTypes: Array<{ archetype: string; weight: number }>;
+}
+
+export interface BossConfig {
+  archetype: string;
+  firstPresenceNight: number;
+  attackNights: number[];
+  spawnPosition: { x: number; y: number };
+  behaviorConfig: {
+    defaultAggressiveness: number;
+    defaultTargetPriority: 'walls' | 'units' | 'castle';
+  };
+}
+
 export interface Config {
   gameRules: GameRulesConfig;
   world: WorldConfig;
@@ -156,4 +218,8 @@ export interface Config {
   aiChampion: AiChampionConfig;
   networking: NetworkingConfig;
   structures: StructuresConfig;
+  time: TimeConfig;
+  gold: GoldConfig;
+  spawns: SpawnConfig;
+  boss: BossConfig;
 }

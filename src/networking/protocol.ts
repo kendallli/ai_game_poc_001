@@ -49,6 +49,7 @@ export interface SerializedStructure {
   id: string;
   type: string;
   archetypeId: string;
+  role: string;
   position: { x: number; y: number };
   currentHealth: number;
   maxHealth: number;
@@ -62,11 +63,36 @@ export interface SerializedTownState {
   gates: { id: string; currentHealth: number; maxHealth: number }[];
 }
 
+export interface SerializedWorldTime {
+  tick: number;
+  dayIndex: number;
+  phase: "day" | "night";
+  phaseTick: number;
+}
+
+export interface SerializedEconomy {
+  gold: number;
+}
+
+export type WorldEvent =
+  | { type: 'NightStarted'; dayIndex: number; tick: number }
+  | { type: 'NightEnded'; dayIndex: number; tick: number; stats: { enemiesSpawned: number; enemiesKilled: number; enemiesRetreated: number; enemiesEscaped: number; wallsRemaining: number; castleHpPercent: number; goldEarned: number } }
+  | { type: 'CastleFallen'; dayIndex: number; tick: number }
+  | { type: 'GoldChanged'; gold: number; delta: number; reason: string; tick: number }
+  | { type: 'WaveSpawned'; waveNumber: number; enemyCount: number; tick: number }
+  | { type: 'BossSpotted'; dayIndex: number; tick: number }
+  | { type: 'BossAttackStarted'; dayIndex: number; tick: number }
+  | { type: 'BossDefeated'; dayIndex: number; tick: number }
+  | { type: 'EnemiesRetreatedAtDawn'; count: number; dayIndex: number; tick: number };
+
 export interface SerializedWorldState {
   tick: number;
+  time: SerializedWorldTime;
+  economy: SerializedEconomy;
   town: SerializedTownState;
   units: SerializedUnit[];
   structures: SerializedStructure[];
+  events: WorldEvent[];
 }
 
 export interface SerializedWorldDiff {
