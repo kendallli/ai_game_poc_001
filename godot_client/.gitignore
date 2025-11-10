@@ -1,0 +1,54 @@
+# Godot 4+ specific ignores
+.godot/
+.import/
+
+# Godot-specific files to ignore
+*.translation
+*.import
+*.md5
+
+# Mono-specific ignores (C# projects)
+.mono/
+data_*/
+mono_crash.*.json
+
+# System/editor-specific files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+[Dd]esktop.ini
+*~
+*.swp
+*.swo
+*~
+
+# Visual Studio Code
+.vscode/
+*.code-workspace
+
+# JetBrains IDEs
+.idea/
+
+# Temporary files
+*.log
+*.tmp
+*.bak
+*.cache
+
+# Build outputs (if using export templates)
+export/
+export_presets.cfg
+
+# Android build files
+.gradle/
+android/
+
+# iOS build files
+ios/
+
+# Addons (uncomment if you want to ignore specific addons)
+# addons/

@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://b8kqm1x6yh5tp"]
+
+[ext_resource type="Script" path="res://scripts/StructureView.gd" id="1_structure"]
+
+[node name="StructureView" type="Node2D"]
+script = ExtResource("1_structure")
