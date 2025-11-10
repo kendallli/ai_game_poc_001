@@ -1,0 +1,23 @@
+town:
+  base_health: 1000
+  initial_morale: 100
+
+gates:
+  north:
+    max_health: 300
+  south:
+    max_health: 300
+
+castle:
+  center_position:
+    x: 10
+    y: 10
+  wall_positions:
+    - x: 8
+      y: 10
+    - x: 12
+      y: 10
+    - x: 10
+      y: 8
+    - x: 10
+      y: 12

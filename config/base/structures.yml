@@ -1,0 +1,72 @@
+castle:
+  center:
+    id: "castle_center"
+    display_name: "Castle Keep"
+    base_stats:
+      max_health: 2000
+      armor: 10
+    upgrade_levels:
+      - level: 1
+        max_health_bonus: 0
+        armor_bonus: 0
+        cost:
+          gold: 0
+      - level: 2
+        max_health_bonus: 500
+        armor_bonus: 5
+        cost:
+          gold: 200
+      - level: 3
+        max_health_bonus: 1000
+        armor_bonus: 10
+        cost:
+          gold: 500
+
+  wall_segment:
+    id: "castle_wall"
+    display_name: "Castle Wall"
+    base_stats:
+      max_health: 300
+      armor: 5
+    upgrade_levels:
+      - level: 1
+        max_health_bonus: 0
+        armor_bonus: 0
+        cost:
+          gold: 0
+      - level: 2
+        max_health_bonus: 150
+        armor_bonus: 2
+        cost:
+          gold: 75
+
+buildable_structures:
+  watch_tower:
+    display_name: "Watch Tower"
+    base_stats:
+      max_health: 250
+      armor: 3
+    provides:
+      vision_range_bonus: 4.0
+      attack_slot_count: 1
+    build:
+      cost:
+        gold: 100
+      build_time_ticks: 100
+    upgrade_levels:
+      - level: 2
+        max_health_bonus: 150
+        armor_bonus: 2
+        cost:
+          gold: 150
+
+  barricade:
+    display_name: "Barricade"
+    base_stats:
+      max_health: 150
+      armor: 1
+    build:
+      cost:
+        gold: 40
+      build_time_ticks: 40
+    upgrade_levels: []

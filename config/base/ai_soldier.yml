@@ -1,0 +1,8 @@
+vision:
+  range: 6.0
+retreat:
+  hp_threshold_ratio: 0.2
+heal:
+  heal_station_radius: 2.0
+patrol:
+  wait_time_at_point: 2.0

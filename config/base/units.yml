@@ -1,0 +1,168 @@
+soldiers:
+  basic_melee:
+    display_name: "Town Guard"
+    max_level: 20
+    base_stats:
+      hp: 80
+      attack: 10
+      defense: 5
+      attack_range: 1.0
+      move_speed: 1.0
+    growth_per_level:
+      hp: 5
+      attack: 2
+      defense: 1
+
+champions:
+  aria:
+    display_name: "Aria"
+    base_level: 5
+    base_stats:
+      hp: 200
+      attack: 28
+      defense: 15
+      attack_range: 3.5
+      move_speed: 1.1
+
+  recruited_champion:
+    display_name: "Champion"
+    base_level: 5
+    base_stats:
+      hp: 180
+      attack: 25
+      defense: 12
+      attack_range: 2.0
+      move_speed: 1.05
+
+enemies:
+  grunt:
+    display_name: "Invader"
+    base_stats:
+      hp: 50
+      attack: 8
+      defense: 3
+      attack_range: 1.0
+      move_speed: 1.0
+
+champions_global:
+  max_champions: 10
+
+soldiers_naming:
+  first_names:
+    - "Aaron"
+    - "Abigail"
+    - "Adrian"
+    - "Alice"
+    - "Amelia"
+    - "Andrew"
+    - "Anthony"
+    - "Arthur"
+    - "Beatrice"
+    - "Benjamin"
+    - "Caleb"
+    - "Catherine"
+    - "Charlotte"
+    - "Daniel"
+    - "Diana"
+    - "Elias"
+    - "Emily"
+    - "Ethan"
+    - "Fiona"
+    - "Gabriel"
+    - "Grace"
+    - "Henry"
+    - "Isabella"
+    - "Jacob"
+    - "James"
+    - "John"
+    - "Joseph"
+    - "Julia"
+    - "Katherine"
+    - "Liam"
+    - "Lucas"
+    - "Margaret"
+    - "Mary"
+    - "Matthew"
+    - "Michael"
+    - "Nathan"
+    - "Olivia"
+    - "Oliver"
+    - "Patrick"
+    - "Peter"
+    - "Rachel"
+    - "Rebecca"
+    - "Robert"
+    - "Samuel"
+    - "Sarah"
+    - "Sophia"
+    - "Stephen"
+    - "Thomas"
+    - "Victoria"
+    - "William"
+  last_names:
+    - "Adams"
+    - "Anderson"
+    - "Baker"
+    - "Bennett"
+    - "Brooks"
+    - "Brown"
+    - "Carter"
+    - "Clark"
+    - "Collins"
+    - "Cooper"
+    - "Davis"
+    - "Edwards"
+    - "Evans"
+    - "Fisher"
+    - "Foster"
+    - "Garcia"
+    - "Gray"
+    - "Green"
+    - "Hall"
+    - "Harris"
+    - "Hill"
+    - "Hughes"
+    - "Jackson"
+    - "Johnson"
+    - "Jones"
+    - "King"
+    - "Lee"
+    - "Lewis"
+    - "Martin"
+    - "Miller"
+    - "Mitchell"
+    - "Moore"
+    - "Morgan"
+    - "Morris"
+    - "Nelson"
+    - "Parker"
+    - "Phillips"
+    - "Powell"
+    - "Reed"
+    - "Reynolds"
+    - "Richardson"
+    - "Roberts"
+    - "Robinson"
+    - "Rogers"
+    - "Ross"
+    - "Scott"
+    - "Smith"
+    - "Stewart"
+    - "Taylor"
+    - "Thomas"
+    - "Thompson"
+    - "Turner"
+    - "Walker"
+    - "Ward"
+    - "Watson"
+    - "White"
+    - "Williams"
+    - "Wilson"
+    - "Wood"
+    - "Wright"
+    - "Young"
+  format:
+    pattern: "{first} {last}"
+
+promotion_map:
+  basic_melee: "recruited_champion"

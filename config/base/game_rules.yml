@@ -1,0 +1,7 @@
+tick_rate: 20            # ticks per second
+simulation:
+  max_ticks: 200         # how many ticks before CLI run ends
+
+combat:
+  min_damage: 1
+  attack_defense_factor: 1.0

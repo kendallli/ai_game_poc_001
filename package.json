@@ -1,0 +1,26 @@
+{
+  "name": "town-defense-game",
+  "version": "1.0.0",
+  "description": "Modular, config-driven town defense game server",
+  "main": "dist/cli/main.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/cli/main.js",
+    "dev": "tsc && node dist/cli/main.js",
+    "server": "tsc && node dist/cli/server.js",
+    "server:dev": "tsc && node dist/cli/server.js",
+    "test-client": "tsc && node dist/cli/test-client.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/ws": "^8.5.10",
+    "typescript": "^5.0.0"
+  },
+  "dependencies": {
+    "ws": "^8.16.0",
+    "yaml": "^2.3.4"
+  }
+}

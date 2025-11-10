@@ -1,0 +1,3 @@
+intentions:
+  default_intention: "HOLD_LINE"
+  reevaluate_interval_ticks: 50

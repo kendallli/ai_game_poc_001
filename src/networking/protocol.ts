@@ -1,0 +1,106 @@
+// Base message envelopes
+export interface ClientMessage<T = unknown> {
+  type: string;
+  payload: T;
+}
+
+export interface ServerMessage<T = unknown> {
+  type: string;
+  payload: T;
+}
+
+// Client → Server message payloads
+export interface JoinGamePayload {
+  playerName: string;
+}
+
+export interface PlayerInputPayload {
+  inputId: string;
+  movement: { x: number; y: number };
+  actions: string[];
+}
+
+export interface ChatPayload {
+  message: string;
+}
+
+// Client → Server message types
+export type ClientMessageType =
+  | ClientMessage<JoinGamePayload> & { type: 'join_game' }
+  | ClientMessage<PlayerInputPayload> & { type: 'player_input' }
+  | ClientMessage<ChatPayload> & { type: 'chat' };
+
+// Server → Client message payloads
+export interface WelcomePayload {
+  playerId: string;
+}
+
+export interface SerializedUnit {
+  id: string;
+  type: string;
+  archetypeId: string;
+  hp: number;
+  maxHp: number;
+  position: { x: number; y: number };
+  name?: string;
+}
+
+export interface SerializedStructure {
+  id: string;
+  type: string;
+  archetypeId: string;
+  position: { x: number; y: number };
+  currentHealth: number;
+  maxHealth: number;
+  level: number;
+  underConstruction: boolean;
+}
+
+export interface SerializedTownState {
+  health: number;
+  morale: number;
+  gates: { id: string; currentHealth: number; maxHealth: number }[];
+}
+
+export interface SerializedWorldState {
+  tick: number;
+  town: SerializedTownState;
+  units: SerializedUnit[];
+  structures: SerializedStructure[];
+}
+
+export interface SerializedWorldDiff {
+  updatedUnits: SerializedUnit[];
+  removedUnitIds: string[];
+  updatedStructures: SerializedStructure[];
+  removedStructureIds: string[];
+  town: SerializedTownState | null;
+}
+
+export interface WorldSnapshotPayload {
+  tick: number;
+  state: SerializedWorldState;
+}
+
+export interface WorldDiffPayload {
+  tick: number;
+  changes: SerializedWorldDiff;
+}
+
+export interface ChatBroadcastPayload {
+  from: string;
+  message: string;
+}
+
+export interface ErrorPayload {
+  code: string;
+  message: string;
+}
+
+// Server → Client message types
+export type ServerMessageType =
+  | ServerMessage<WelcomePayload> & { type: 'welcome' }
+  | ServerMessage<WorldSnapshotPayload> & { type: 'world_snapshot' }
+  | ServerMessage<WorldDiffPayload> & { type: 'world_diff' }
+  | ServerMessage<ChatBroadcastPayload> & { type: 'chat_broadcast' }
+  | ServerMessage<ErrorPayload> & { type: 'error' };
