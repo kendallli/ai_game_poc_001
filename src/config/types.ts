@@ -26,10 +26,20 @@ export interface SoldierArchetypeConfig {
   growthPerLevel: Partial<UnitStatsConfig>;
 }
 
+export interface PersonalityConfig {
+  bravery: number;
+  empathy: number;
+  greed: number;
+  discipline: number;
+  loyaltyToTown: number;
+}
+
 export interface ChampionArchetypeConfig {
   displayName: string;
   baseLevel: number;
   baseStats: UnitStatsConfig;
+  personality?: PersonalityConfig;
+  profileSummary?: string;
 }
 
 export interface EnemyArchetypeConfig {
@@ -210,6 +220,45 @@ export interface BossConfig {
   };
 }
 
+export interface AiLlmTimeoutConfig {
+  requestTimeoutMs: number;
+  maxRetries: number;
+}
+
+export interface ChampionPlannerConfig {
+  enabled: boolean;
+  temperature: number;
+  topP: number;
+  maxTokens: number;
+  maxMemories: number;
+  maxRecentEvents: number;
+  reevaluateIntervalTicks: number;
+  maxPersonalityDeltaPerCall: number;
+  maxRelationshipDeltaPerCall: number;
+}
+
+export interface ChatConfig {
+  enabled: boolean;
+  temperature: number;
+  topP: number;
+  maxTokens: number;
+  maxRecentChatMessages: number;
+}
+
+export interface AiLlmPromptConfig {
+  championPlannerSystem: string;
+  championChatSystem: string;
+}
+
+export interface AiLlmConfig {
+  provider: string;
+  model: string;
+  timeouts: AiLlmTimeoutConfig;
+  championPlanner: ChampionPlannerConfig;
+  chat: ChatConfig;
+  prompts: AiLlmPromptConfig;
+}
+
 export interface Config {
   gameRules: GameRulesConfig;
   world: WorldConfig;
@@ -222,4 +271,5 @@ export interface Config {
   gold: GoldConfig;
   spawns: SpawnConfig;
   boss: BossConfig;
+  aiLlm: AiLlmConfig;
 }

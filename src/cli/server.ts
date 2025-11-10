@@ -6,6 +6,10 @@ import { UnitFactory, UnitRepository } from '../units';
 import { CombatSystem } from '../combat';
 import { SoldierAiSystem } from '../ai_soldier';
 import { ChampionController } from '../ai_champion';
+import { ChampionMetaStore } from '../ai_champion/ChampionMetaStore';
+import { ChampionMemoryStore } from '../memory/ChampionMemoryStore';
+import { ChampionChatStore, ChatMessage } from '../ai_champion/ChampionChatStore';
+import { ChampionChatService, ChampionChatInput } from '../ai_champion/ChampionChatService';
 import { SessionManager } from '../sessions';
 import { GameServerNetwork } from '../networking';
 import { PlayerInputHandler } from '../networking/PlayerInputHandler';
@@ -80,7 +84,21 @@ function main() {
   );
   const structureCombatProcessor = new StructureCombatProcessor(structureRepo, unitRepo, combatSystem);
   const soldierAi = new SoldierAiSystem(unitRepo, config.aiSoldier);
-  const championController = new ChampionController(unitRepo, config.aiChampion);
+
+  // Phase 6: AI LLM champion systems
+  const championMetaStore = new ChampionMetaStore();
+  const championMemoryStore = new ChampionMemoryStore();
+  const championChatStore = new ChampionChatStore();
+  const championChatService = new ChampionChatService(config.aiLlm);
+
+  const championController = new ChampionController(
+    unitRepo,
+    config.aiChampion,
+    config.aiLlm,
+    championMetaStore,
+    championMemoryStore,
+    worldState
+  );
 
   // Enemy movement processor
   const enemyMovement = new EnemyMovementProcessor(
@@ -135,11 +153,15 @@ function main() {
   unitRepo.add(soldier2);
   unitRepo.add(soldier3);
   unitRepo.add(champion);
-  
+
   // Note: Enemies will spawn during night via EnemySpawnProcessor
 
   // Add champion to roster
   championRoster.addChampion(champion.id);
+
+  // Phase 6: Initialize champion meta with personality
+  const ariaArchetype = config.units.champions['aria'];
+  championMetaStore.initializeChampion(champion.id, champion.name || 'Aria', ariaArchetype, 0);
 
   // Add a watch tower for testing
   const tower = structureFactory.createBuildableStructure('watch_tower', { x: 0, y: 7 }, 'system');
@@ -153,6 +175,63 @@ function main() {
   console.log(`  Boss: Warlord (attacks on nights ${config.boss.attackNights.join(', ')})`);
   console.log(`  Castle: 1 center + ${worldState.getTownState().castle.wallStructureIds.length} walls`);
   console.log(`  Towers: 1 (Watch Tower)\n`);
+
+  // Phase 6: Set up champion chat handler
+  gameNetwork.setChampionChatHandler(async (playerId, championUnitId, message) => {
+    const championUnit = unitRepo.get(championUnitId);
+    if (!championUnit || championUnit.type !== 'champion' || !championUnit.alive) {
+      return null;
+    }
+
+    const championMeta = championMetaStore.get(championUnitId);
+    if (!championMeta) {
+      return null;
+    }
+
+    // Get recent chat history
+    const recentChat = championChatStore.getRecentMessages(
+      championUnitId,
+      playerId,
+      config.aiLlm.chat.maxRecentChatMessages
+    ).map(msg => ({ speaker: msg.speaker, text: msg.text }));
+
+    // Build chat input
+    const chatInput: ChampionChatInput = {
+      championState: {
+        unitId: championMeta.unitId,
+        name: championMeta.name,
+        profileSummary: championMeta.profileSummary,
+        personality: championMeta.personality,
+        relationships: championMeta.relationships,
+      },
+      recentChat,
+      playerMessage: message,
+    };
+
+    // Get LLM response
+    const chatOutput = await championChatService.generateChatResponse(chatInput);
+
+    // Apply relationship adjustments
+    championChatService.applyAdjustments(championMeta, chatOutput);
+
+    // Store messages
+    const currentTick = worldState.getTime().tick;
+    championChatStore.addMessage(championUnitId, playerId, {
+      speaker: 'player',
+      text: message,
+      tick: currentTick,
+    });
+    championChatStore.addMessage(championUnitId, playerId, {
+      speaker: 'champion',
+      text: chatOutput.reply,
+      tick: currentTick,
+    });
+
+    return {
+      championName: championMeta.name,
+      reply: chatOutput.reply,
+    };
+  });
 
   let deathCount = 0;
   let damageDealt = 0;

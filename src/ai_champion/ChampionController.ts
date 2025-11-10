@@ -1,28 +1,140 @@
 import { UnitRepository, Unit, Position } from '../units';
-import { AiChampionConfig } from '../config';
+import { AiChampionConfig, AiLlmConfig } from '../config';
 import { ChampionAiState, ChampionAction } from './types';
+import { ChampionPlanner, ChampionPlannerInput } from './ChampionPlanner';
+import { ChampionMetaStore } from './ChampionMetaStore';
+import { ChampionMemoryStore } from '../memory/ChampionMemoryStore';
+import { WorldState } from '../world';
 
 export class ChampionController {
   private unitRepo: UnitRepository;
   private config: AiChampionConfig;
   private championStates: Map<string, ChampionAiState> = new Map();
   private gatePositions: Map<string, Position> = new Map();
+  private planner: ChampionPlanner | null = null;
+  private metaStore: ChampionMetaStore | null = null;
+  private memoryStore: ChampionMemoryStore | null = null;
+  private worldState: WorldState | null = null;
+  private availableIntentions: string[] = ['HOLD_LINE', 'DEFEND_GATE', 'ATTACK_PRIORITY', 'RETREAT'];
+  private currentTick: number = 0;
 
-  constructor(unitRepo: UnitRepository, config: AiChampionConfig) {
+  constructor(
+    unitRepo: UnitRepository,
+    config: AiChampionConfig,
+    aiLlmConfig?: AiLlmConfig,
+    metaStore?: ChampionMetaStore,
+    memoryStore?: ChampionMemoryStore,
+    worldState?: WorldState
+  ) {
     this.unitRepo = unitRepo;
     this.config = config;
 
     this.gatePositions.set('north', { x: 0, y: 10 });
     this.gatePositions.set('south', { x: 0, y: -10 });
+
+    // Initialize LLM planner if config provided
+    if (aiLlmConfig && metaStore && memoryStore && worldState) {
+      this.planner = new ChampionPlanner(aiLlmConfig);
+      this.metaStore = metaStore;
+      this.memoryStore = memoryStore;
+      this.worldState = worldState;
+    }
   }
 
   tick(): void {
+    this.currentTick++;
     const champions = this.unitRepo.getAliveByType('champion');
 
     for (const champion of champions) {
       this.ensureChampionState(champion.id);
+
+      // Reevaluate intention using LLM planner if available
+      if (this.planner && this.metaStore && this.memoryStore && this.worldState) {
+        const meta = this.metaStore.get(champion.id);
+        if (meta && this.shouldReevaluate(meta)) {
+          this.reevaluateChampionIntention(champion, meta).catch(err => {
+            console.error(`Error reevaluating champion ${champion.id}:`, err);
+          });
+        }
+      }
+
       const action = this.decideChampionAction(champion);
       this.executeChampionAction(champion, action);
+    }
+  }
+
+  private shouldReevaluate(meta: any): boolean {
+    const config = this.planner ? (this.planner as any).config.championPlanner : null;
+    if (!config || !config.enabled) {
+      return false;
+    }
+
+    const ticksSinceLastPlan = this.currentTick - meta.lastPlannerTick;
+    return ticksSinceLastPlan >= config.reevaluateIntervalTicks;
+  }
+
+  private async reevaluateChampionIntention(champion: Unit, meta: any): Promise<void> {
+    if (!this.planner || !this.metaStore || !this.memoryStore || !this.worldState) {
+      return;
+    }
+
+    const townState = this.worldState.getTownState();
+    const castle = townState.castle;
+    const time = this.worldState.getTime();
+
+    // Castle HP percent - we don't have direct access to structure repo here
+    // so we approximate based on town health as a proxy
+    const castleHpPercent = Math.max(0, Math.min(1, townState.health / 100));
+
+    // Build planner input
+    const input: ChampionPlannerInput = {
+      championState: {
+        unitId: champion.id,
+        name: champion.name || 'Champion',
+        profileSummary: meta.profileSummary,
+        personality: meta.personality,
+        relationships: meta.relationships,
+      },
+      currentSituation: {
+        waveNumber: 1, // TODO: track wave number properly
+        timePhase: time.phase,
+        townStatus: {
+          castleHpPercent,
+          wallsIntactCount: castle.wallStructureIds.length,
+          wallsTotalCount: castle.wallStructureIds.length,
+          morale: townState.morale,
+        },
+        playerRecentActionSummary: 'Player is defending the town.',
+      },
+      recentMemories: this.memoryStore.getRecentImportantMemories(
+        champion.id,
+        (this.planner as any).config.championPlanner.maxMemories
+      ).map(mem => ({
+        summary: mem.summary,
+        tags: mem.tags,
+        emotionalImpact: mem.emotionalImpact,
+      })),
+      availableIntentions: this.availableIntentions,
+    };
+
+    const output = await this.planner.planChampionIntention(input);
+
+    // Apply personality and relationship adjustments
+    this.planner.applyAdjustments(meta, output);
+
+    // Update intention
+    meta.currentIntention = output.chosenIntention;
+    meta.lastPlannerTick = this.currentTick;
+
+    // Update state
+    const state = this.championStates.get(champion.id);
+    if (state) {
+      state.currentIntention = output.chosenIntention;
+    }
+
+    // Store dialogue if any (would be sent to player via network later)
+    if (output.dialogueToPlayer) {
+      console.log(`[${champion.name}]: ${output.dialogueToPlayer}`);
     }
   }
 
@@ -38,17 +150,30 @@ export class ChampionController {
   private decideChampionAction(champion: Unit): ChampionAction {
     const state = this.championStates.get(champion.id)!;
 
+    // Get current intention from meta store if available, otherwise use state
+    let currentIntention = state.currentIntention;
+    if (this.metaStore) {
+      const meta = this.metaStore.get(champion.id);
+      if (meta) {
+        currentIntention = meta.currentIntention;
+      }
+    }
+
     state.ticksSinceLastReevaluation += 1;
 
     if (state.ticksSinceLastReevaluation >= this.config.intentions.reevaluateIntervalTicks) {
       state.ticksSinceLastReevaluation = 0;
-      // In Phase 1, we just keep the default intention
-      state.currentIntention = this.config.intentions.defaultIntention;
+      // If not using LLM planner, fallback to default intention
+      if (!this.planner) {
+        state.currentIntention = this.config.intentions.defaultIntention;
+        currentIntention = state.currentIntention;
+      }
     }
 
     const enemies = this.unitRepo.getAliveByType('enemy');
 
-    if (state.currentIntention === 'HOLD_LINE') {
+    // Execute actions based on intention
+    if (currentIntention === 'HOLD_LINE' || currentIntention === 'DEFEND_GATE' || currentIntention === 'ATTACK_PRIORITY') {
       if (enemies.length > 0) {
         const closestEnemyToGate = this.findClosestEnemyToGate(enemies, 'north');
         const distance = this.getDistance(champion.position, closestEnemyToGate.position);

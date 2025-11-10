@@ -24,11 +24,17 @@ export interface ChatPayload {
   message: string;
 }
 
+export interface ChatToChampionPayload {
+  championUnitId: string;
+  message: string;
+}
+
 // Client → Server message types
 export type ClientMessageType =
   | ClientMessage<JoinGamePayload> & { type: 'join_game' }
   | ClientMessage<PlayerInputPayload> & { type: 'player_input' }
-  | ClientMessage<ChatPayload> & { type: 'chat' };
+  | ClientMessage<ChatPayload> & { type: 'chat' }
+  | ClientMessage<ChatToChampionPayload> & { type: 'chat_to_champion' };
 
 // Server → Client message payloads
 export interface WelcomePayload {
@@ -118,6 +124,12 @@ export interface ChatBroadcastPayload {
   message: string;
 }
 
+export interface ChatFromChampionPayload {
+  championUnitId: string;
+  championName: string;
+  message: string;
+}
+
 export interface ErrorPayload {
   code: string;
   message: string;
@@ -129,4 +141,5 @@ export type ServerMessageType =
   | ServerMessage<WorldSnapshotPayload> & { type: 'world_snapshot' }
   | ServerMessage<WorldDiffPayload> & { type: 'world_diff' }
   | ServerMessage<ChatBroadcastPayload> & { type: 'chat_broadcast' }
+  | ServerMessage<ChatFromChampionPayload> & { type: 'chat_from_champion' }
   | ServerMessage<ErrorPayload> & { type: 'error' };

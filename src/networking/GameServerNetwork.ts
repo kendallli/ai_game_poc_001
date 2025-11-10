@@ -8,11 +8,13 @@ import {
   JoinGamePayload,
   PlayerInputPayload,
   ChatPayload,
+  ChatToChampionPayload,
   WelcomePayload,
   ErrorPayload,
   SerializedWorldState,
   SerializedWorldDiff,
   ChatBroadcastPayload,
+  ChatFromChampionPayload,
 } from './protocol';
 
 interface ClientConnection {
@@ -21,12 +23,19 @@ interface ClientConnection {
   hasJoined: boolean;
 }
 
+export type ChampionChatHandler = (
+  playerId: PlayerId,
+  championUnitId: string,
+  message: string
+) => Promise<{ championName: string; reply: string } | null>;
+
 export class GameServerNetwork implements NetworkingAdapter {
   private wss: WebSocketServer;
   private clients: Map<WebSocket, ClientConnection>;
   private sessionManager: SessionManager;
   private config: NetworkingConfig;
   private pendingInputs: Map<PlayerId, PlayerInputPayload[]>;
+  private championChatHandler: ChampionChatHandler | null = null;
 
   constructor(config: NetworkingConfig, sessionManager: SessionManager) {
     this.config = config;
@@ -88,6 +97,9 @@ export class GameServerNetwork implements NetworkingAdapter {
           break;
         case 'chat':
           this.handleChat(connection, message.payload as ChatPayload);
+          break;
+        case 'chat_to_champion':
+          this.handleChatToChampion(connection, message.payload as ChatToChampionPayload);
           break;
         default:
           this.sendError(socket, 'UNKNOWN_MESSAGE', `Unknown message type: ${message.type}`);
@@ -155,6 +167,48 @@ export class GameServerNetwork implements NetworkingAdapter {
     if (!player) return;
 
     this.broadcastChat(player.name, payload.message);
+  }
+
+  private async handleChatToChampion(
+    connection: ClientConnection,
+    payload: ChatToChampionPayload
+  ): Promise<void> {
+    if (!connection.hasJoined || !connection.playerId) {
+      return;
+    }
+
+    if (!this.championChatHandler) {
+      // Silently ignore if chat handler not set up
+      return;
+    }
+
+    try {
+      const result = await this.championChatHandler(
+        connection.playerId,
+        payload.championUnitId,
+        payload.message
+      );
+
+      if (result) {
+        // Send champion's reply to the player
+        const socket = connection.socket;
+        const replyMessage: ServerMessage<ChatFromChampionPayload> = {
+          type: 'chat_from_champion',
+          payload: {
+            championUnitId: payload.championUnitId,
+            championName: result.championName,
+            message: result.reply,
+          },
+        };
+        this.sendMessage(socket, replyMessage);
+      }
+    } catch (error) {
+      console.error('Error handling chat to champion:', error);
+    }
+  }
+
+  setChampionChatHandler(handler: ChampionChatHandler): void {
+    this.championChatHandler = handler;
   }
 
   private handleClose(socket: WebSocket): void {

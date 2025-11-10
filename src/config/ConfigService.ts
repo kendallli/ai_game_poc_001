@@ -14,6 +14,7 @@ import {
   GoldConfig,
   SpawnConfig,
   BossConfig,
+  AiLlmConfig,
 } from './types';
 
 export class ConfigService {
@@ -33,6 +34,7 @@ export class ConfigService {
     const goldRaw = this.loadYaml(path.join(baseDir, 'gold.yml'));
     const spawnsRaw = this.loadYaml(path.join(baseDir, 'spawns.yml'));
     const bossRaw = this.loadYaml(path.join(baseDir, 'boss.yml'));
+    const aiLlmRaw = this.loadYaml(path.join(baseDir, 'ai_llm.yml'));
 
     this.config = {
       gameRules: this.mapGameRules(gameRulesRaw),
@@ -46,6 +48,7 @@ export class ConfigService {
       gold: this.mapGold(goldRaw),
       spawns: this.mapSpawns(spawnsRaw),
       boss: this.mapBoss(bossRaw),
+      aiLlm: this.mapAiLlm(aiLlmRaw),
     };
   }
 
@@ -156,6 +159,14 @@ export class ConfigService {
           attackRange: v.base_stats.attack_range,
           moveSpeed: v.base_stats.move_speed,
         },
+        personality: v.personality ? {
+          bravery: v.personality.bravery,
+          empathy: v.personality.empathy,
+          greed: v.personality.greed,
+          discipline: v.personality.discipline,
+          loyaltyToTown: v.personality.loyalty_to_town,
+        } : undefined,
+        profileSummary: v.profile_summary,
       };
     }
     return result;
@@ -323,6 +334,39 @@ export class ConfigService {
       behaviorConfig: {
         defaultAggressiveness: raw.boss.behavior_config.default_aggressiveness,
         defaultTargetPriority: raw.boss.behavior_config.default_target_priority,
+      },
+    };
+  }
+
+  private mapAiLlm(raw: any): AiLlmConfig {
+    return {
+      provider: raw.ai_llm.provider,
+      model: raw.ai_llm.model,
+      timeouts: {
+        requestTimeoutMs: raw.ai_llm.timeouts.request_timeout_ms,
+        maxRetries: raw.ai_llm.timeouts.max_retries,
+      },
+      championPlanner: {
+        enabled: raw.ai_llm.champion_planner.enabled,
+        temperature: raw.ai_llm.champion_planner.temperature,
+        topP: raw.ai_llm.champion_planner.top_p,
+        maxTokens: raw.ai_llm.champion_planner.max_tokens,
+        maxMemories: raw.ai_llm.champion_planner.max_memories,
+        maxRecentEvents: raw.ai_llm.champion_planner.max_recent_events,
+        reevaluateIntervalTicks: raw.ai_llm.champion_planner.reevaluate_interval_ticks,
+        maxPersonalityDeltaPerCall: raw.ai_llm.champion_planner.max_personality_delta_per_call,
+        maxRelationshipDeltaPerCall: raw.ai_llm.champion_planner.max_relationship_delta_per_call,
+      },
+      chat: {
+        enabled: raw.ai_llm.chat.enabled,
+        temperature: raw.ai_llm.chat.temperature,
+        topP: raw.ai_llm.chat.top_p,
+        maxTokens: raw.ai_llm.chat.max_tokens,
+        maxRecentChatMessages: raw.ai_llm.chat.max_recent_chat_messages,
+      },
+      prompts: {
+        championPlannerSystem: raw.ai_llm.prompts.champion_planner_system,
+        championChatSystem: raw.ai_llm.prompts.champion_chat_system,
       },
     };
   }

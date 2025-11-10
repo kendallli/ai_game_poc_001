@@ -1,0 +1,25 @@
+ai_llm:
+  provider: "openai"          # or "anthropic", "custom_http"
+  model: "gpt-4o-mini"
+  timeouts:
+    request_timeout_ms: 5000
+    max_retries: 2
+  champion_planner:
+    enabled: true
+    temperature: 0.5
+    top_p: 0.9
+    max_tokens: 256
+    max_memories: 10
+    max_recent_events: 5
+    reevaluate_interval_ticks: 50
+    max_personality_delta_per_call: 0.05
+    max_relationship_delta_per_call: 0.1
+  chat:
+    enabled: true
+    temperature: 0.7
+    top_p: 0.9
+    max_tokens: 192
+    max_recent_chat_messages: 8
+  prompts:
+    champion_planner_system: "config/prompts/champion_planner_system.txt"
+    champion_chat_system: "config/prompts/champion_chat_system.txt"

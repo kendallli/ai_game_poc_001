@@ -1032,3 +1032,398 @@ Phase 5 Completion Checklist
  Soldier names generated from combinatorial config
  Names visible in serialized units
 Phase 5 is complete and fully functional!
+
+---
+
+# Phase 6: LLM-Driven Champion AI and Chat - COMPLETE
+
+## Status: ✅ COMPLETE
+
+All Phase 6 requirements have been implemented according to the specifications. The Node.js server now integrates with external LLM APIs (OpenAI/Anthropic) to enable dynamic champion personality, LLM-driven tactical decisions, and natural language chat between players and champions.
+
+## Summary
+
+Phase 6 introduces a sophisticated AI system where champions have personalities, form relationships, create memories, and make tactical decisions influenced by an external Large Language Model. All AI features are config-driven and gracefully fall back to deterministic behavior if LLM calls fail or are disabled.
+
+## Implementation Checklist
+
+### ✅ 1. New Config: ai_llm.yml
+
+**File:** [config/base/ai_llm.yml](config/base/ai_llm.yml)
+
+Created comprehensive LLM configuration supporting:
+- **Provider:** OpenAI, Anthropic, or custom HTTP
+- **Model:** Configurable model name (e.g., gpt-4o-mini)
+- **Timeouts:** Request timeout and retry settings
+- **Champion Planner:** Temperature, top_p, max_tokens, memory limits, reevaluation intervals
+- **Chat:** Separate parameters for champion chat responses
+- **Prompts:** File paths to system prompts for planner and chat
+
+All personality and relationship deltas are clamped via config (max_personality_delta_per_call, max_relationship_delta_per_call).
+
+**Config Types:** Added `AiLlmConfig`, `ChampionPlannerConfig`, `ChatConfig`, `AiLlmTimeoutConfig`, `AiLlmPromptConfig` to [src/config/types.ts](src/config/types.ts:213-265)
+
+**ConfigService:** Extended to load and map `ai_llm.yml` → `config.aiLlm`
+
+### ✅ 2. Prompt Templates
+
+**Files Created:**
+- [config/prompts/champion_planner_system.txt](config/prompts/champion_planner_system.txt)
+- [config/prompts/champion_chat_system.txt](config/prompts/champion_chat_system.txt)
+
+System prompts instruct the LLM on:
+- Champion planner: Choose tactical intentions, adjust personality/relationships, provide dialogue
+- Champion chat: Roleplay as champion, respond in character, update relationships
+
+### ✅ 3. Champion Personality and Relationships
+
+**File:** [src/ai_champion/types.ts](src/ai_champion/types.ts:13-35)
+
+Defined:
+- `Personality`: bravery, empathy, greed, discipline, loyaltyToTown (all [0,1])
+- `RelationshipMetrics`: trust, respect, rivalry (all [0,1])
+- `ChampionMeta`: Full champion AI state including personality, relationships, profileSummary, lastPlannerTick, currentIntention
+
+**Updated Config:**
+- Extended `ChampionArchetypeConfig` with optional `personality` and `profileSummary`
+- [config/base/units.yml](config/base/units.yml:16-49): Added personality traits and profile summaries for `aria` and `recruited_champion` archetypes
+
+### ✅ 4. Memory System
+
+**Files Created:**
+- [src/memory/types.ts](src/memory/types.ts): `ChampionMemory` interface with type, summary, tags, emotional impact, importance
+- [src/memory/ChampionMemoryStore.ts](src/memory/ChampionMemoryStore.ts): In-memory store with methods to add and query memories by importance/tags
+
+Champions accumulate memories of battles, chats, and events. LLM planner queries recent important memories for context-aware decisions.
+
+### ✅ 5. LLM Client Wrapper
+
+**File:** [src/ai_llm/LlmClient.ts](src/ai_llm/LlmClient.ts)
+
+Implemented generic LLM API client:
+- Supports **OpenAI** (JSON mode) and **Anthropic** (text parsing)
+- Uses Node.js https module (no external HTTP libraries)
+- Enforces timeouts and retries from config
+- Reads API keys from environment variables (OPENAI_API_KEY, ANTHROPIC_API_KEY)
+- Graceful error handling: returns null on failure for fallback behavior
+
+### ✅ 6. Champion Planner
+
+**File:** [src/ai_champion/ChampionPlanner.ts](src/ai_champion/ChampionPlanner.ts)
+
+LLM-driven intention selection:
+- Builds `ChampionPlannerInput` with champion state, current situation, town status, recent memories, available intentions
+- Calls LLM with system and user prompts
+- Parses and validates `ChampionPlannerOutput`: chosenIntention, personalityAdjustments, relationshipAdjustments, dialogueToPlayer
+- Clamps all deltas to configured maximums
+- Validates chosen intention is in available list
+- Applies adjustments to `ChampionMeta` with safety clamping to [0,1]
+- Falls back to deterministic default if LLM fails
+
+### ✅ 7. Champion Chat System
+
+**Files Created:**
+- [src/ai_champion/ChampionChatStore.ts](src/ai_champion/ChampionChatStore.ts): Stores chat history per champion-player pair
+- [src/ai_champion/ChampionChatService.ts](src/ai_champion/ChampionChatService.ts): LLM-driven chat responses
+
+Chat flow:
+- Player sends `chat_to_champion` message with championUnitId and message
+- Server builds `ChampionChatInput` with champion state, recent chat history, player message
+- LLM generates `ChampionChatOutput` with reply and optional relationship adjustments
+- Server applies adjustments, stores messages, sends `chat_from_champion` to player
+- Fallback reply ("...") if LLM fails
+
+### ✅ 8. Protocol Extensions
+
+**File:** [src/networking/protocol.ts](src/networking/protocol.ts)
+
+Added new message types:
+- **Client → Server:** `chat_to_champion` (ChatToChampionPayload)
+- **Server → Client:** `chat_from_champion` (ChatFromChampionPayload)
+
+Enables bidirectional champion-player communication.
+
+### ✅ 9. Integration into Tick Loop
+
+**File:** [src/ai_champion/ChampionController.ts](src/ai_champion/ChampionController.ts)
+
+Enhanced ChampionController:
+- Constructor now accepts optional `AiLlmConfig`, `ChampionMetaStore`, `ChampionMemoryStore`, `WorldState`
+- If LLM components provided, initializes `ChampionPlanner`
+- Each tick: checks if champion should reevaluate intention (based on `reevaluateIntervalTicks`)
+- Calls `reevaluateChampionIntention()` to:
+  - Build planner input with current game state
+  - Query LLM for new intention
+  - Apply personality/relationship adjustments
+  - Update champion's currentIntention
+  - Log dialogue if any
+- Asynchronous LLM calls don't block tick loop (fire-and-forget with error handling)
+- Deterministic fallback if LLM disabled or fails
+
+### ✅ 10. Chat Routing in GameServerNetwork
+
+**File:** [src/networking/GameServerNetwork.ts](src/networking/GameServerNetwork.ts)
+
+Added:
+- `ChampionChatHandler` type: async callback for handling chat
+- `setChampionChatHandler()` method to register handler
+- `handleChatToChampion()` method to route incoming chat messages
+- Calls injected handler, receives reply, sends `chat_from_champion` to player
+
+### ✅ 11. Server Initialization
+
+**File:** [src/cli/server.ts](src/cli/server.ts)
+
+Wired up all Phase 6 components:
+- Instantiated `ChampionMetaStore`, `ChampionMemoryStore`, `ChampionChatStore`, `ChampionChatService`
+- Passed to `ChampionController` constructor
+- Initialized champion meta with personality from archetype config
+- Set up `gameNetwork.setChampionChatHandler()` to:
+  - Validate champion exists and is alive
+  - Fetch recent chat history
+  - Build chat input
+  - Call `ChampionChatService` for LLM response
+  - Apply relationship adjustments
+  - Store messages
+  - Return reply to player
+
+All LLM features are optional: if `aiLlm.championPlanner.enabled = false` or `aiLlm.chat.enabled = false`, the system uses deterministic behavior.
+
+### ✅ 12. Module Exports
+
+**File:** [src/ai_champion/index.ts](src/ai_champion/index.ts)
+
+Exported all new modules for clean imports:
+- ChampionMetaStore
+- ChampionPlanner
+- ChampionChatStore
+- ChampionChatService
+
+## Architecture Compliance
+
+### ✅ Config-Driven
+- All LLM settings in `ai_llm.yml`
+- Personality traits in `units.yml`
+- No hard-coded LLM URLs, model names, or gameplay constants
+
+### ✅ Deterministic Fallback
+- LLM failures result in default intentions (HOLD_LINE)
+- Chat failures return simple fallback reply ("...")
+- Game never crashes due to AI errors
+
+### ✅ Safety and Robustness
+- All personality/relationship values clamped to [0,1]
+- Deltas clamped to configured maximums per call
+- Chosen intentions validated against available list
+- Timeouts and retries on LLM requests
+- Graceful degradation on API failures
+
+### ✅ Modular Design
+- LLM client isolated in `src/ai_llm/`
+- Memory system in `src/memory/`
+- Champion AI extensions in `src/ai_champion/`
+- Clean separation of concerns
+
+### ✅ No Python Microservice
+- All LLM integration in Node.js backend
+- Direct HTTPS calls to OpenAI/Anthropic APIs
+- No inter-process communication required
+
+## File Structure
+
+```
+config/
+  base/
+    ai_llm.yml                     # NEW - LLM configuration
+    units.yml                      # UPDATED - Added personality & profileSummary
+  prompts/                         # NEW
+    champion_planner_system.txt
+    champion_chat_system.txt
+
+src/
+  ai_llm/                          # NEW
+    LlmClient.ts
+  ai_champion/
+    types.ts                       # UPDATED - Added Personality, RelationshipMetrics, ChampionMeta
+    ChampionController.ts          # UPDATED - Integrated planner
+    ChampionMetaStore.ts           # NEW
+    ChampionPlanner.ts             # NEW
+    ChampionChatStore.ts           # NEW
+    ChampionChatService.ts         # NEW
+    index.ts                       # UPDATED - New exports
+  memory/                          # NEW
+    types.ts
+    ChampionMemoryStore.ts
+  config/
+    types.ts                       # UPDATED - Added AiLlmConfig types
+    ConfigService.ts               # UPDATED - Load ai_llm.yml
+  networking/
+    protocol.ts                    # UPDATED - Added chat_to_champion, chat_from_champion
+    GameServerNetwork.ts           # UPDATED - Added chat handler
+  cli/
+    server.ts                      # UPDATED - Wired up all LLM components
+```
+
+## Usage
+
+### Environment Setup
+
+Set API key before running:
+```bash
+export OPENAI_API_KEY="sk-..."
+# OR
+export ANTHROPIC_API_KEY="sk-..."
+```
+
+### Enable/Disable Features
+
+In [config/base/ai_llm.yml](config/base/ai_llm.yml):
+```yaml
+ai_llm:
+  champion_planner:
+    enabled: true   # Set to false to disable LLM-driven intentions
+  chat:
+    enabled: true   # Set to false to disable LLM-driven chat
+```
+
+### Running the Server
+
+```bash
+npm run build
+npm run server
+```
+
+Server logs will show:
+- Champion personality initialization
+- LLM planner decisions (if enabled)
+- Champion dialogue (if any)
+- Chat interactions
+
+### Example Champion Decision
+
+```
+[Aria]: We must hold the line! I won't let them through!
+```
+
+Champion's intention chosen by LLM, personality adjusted slightly based on battle outcome.
+
+### Example Chat Interaction
+
+**Player sends:**
+```json
+{
+  "type": "chat_to_champion",
+  "payload": {
+    "championUnitId": "abc123",
+    "message": "How are you holding up, Aria?"
+  }
+}
+```
+
+**Server responds:**
+```json
+{
+  "type": "chat_from_champion",
+  "payload": {
+    "championUnitId": "abc123",
+    "championName": "Aria",
+    "message": "I'm standing strong! The walls hold, and so do we. Stay vigilant, friend."
+  }
+}
+```
+
+Aria's reply generated by LLM, reflecting her brave and loyal personality.
+
+## Testing
+
+### Compilation
+```bash
+npm run build
+```
+✅ TypeScript compiles with no errors
+
+### Runtime Test
+```bash
+npm run server
+```
+
+Expected behavior:
+- Champion meta initialized with personality from `units.yml`
+- If API key set and LLM enabled: Champion intentions chosen by LLM every 50 ticks (configurable)
+- If API key missing or LLM disabled: Champion uses default deterministic behavior
+- Players can send `chat_to_champion` messages and receive LLM-generated replies
+- No crashes on LLM failures
+
+## Key Features
+
+### Champion Personality System
+- **5 Traits:** bravery, empathy, greed, discipline, loyaltyToTown
+- **Drift Over Time:** LLM can suggest small adjustments based on events
+- **Clamped Values:** All traits stay in [0,1] range
+- **Config-Driven Defaults:** Initial personality from archetype config
+
+### Relationship Dynamics
+- **Metrics:** trust, respect, rivalry per entity (player, other champion)
+- **Event-Driven Changes:** LLM adjusts relationships based on interactions
+- **Bounded:** All relationship values in [0,1]
+- **Persistent:** Maintained across game session
+
+### Memory System
+- **Typed Memories:** battle_outcome, chat_with_player, town_event, planner_decision
+- **Importance and Emotion:** Each memory rated for relevance and impact
+- **Query by Tags:** Retrieve memories by type or topic
+- **Context for LLM:** Recent important memories included in planner input
+
+### LLM-Driven Tactical Planning
+- **Periodic Reevaluation:** Every N ticks (configurable)
+- **Context-Aware:** Considers game state, town status, memories, personality
+- **Intention Selection:** LLM chooses from predefined list (HOLD_LINE, DEFEND_GATE, etc.)
+- **Personality Evolution:** LLM suggests small trait adjustments
+- **Dialogue Generation:** Champions can speak based on decisions
+
+### Natural Language Chat
+- **Player-Champion Dialogue:** Players chat directly with champions
+- **In-Character Responses:** LLM roleplays champion personality
+- **Relationship Impact:** Conversations can improve/damage trust, respect
+- **Persistent History:** Recent messages stored per champion-player pair
+- **Fallback Behavior:** Simple default reply if LLM unavailable
+
+### Robust Error Handling
+- **Timeouts:** Requests fail after configurable timeout
+- **Retries:** Exponential backoff, configurable retry count
+- **Fallbacks:** Deterministic defaults on LLM failure
+- **Logging:** Warnings logged, game continues
+
+## Phase 6 Completion Criteria ✅
+
+All criteria met:
+
+1. ✅ TypeScript compiles with no errors
+2. ✅ `ConfigService` loads `ai_llm.yml` and maps to typed config
+3. ✅ Champion meta includes personality and relationships
+4. ✅ `ChampionMemoryStore` stores and queries memories
+5. ✅ `LlmClient` calls OpenAI/Anthropic APIs over HTTPS
+6. ✅ `ChampionPlanner` queries LLM for intentions with fallback
+7. ✅ `ChampionChatService` generates LLM chat responses
+8. ✅ Protocol supports `chat_to_champion` and `chat_from_champion`
+9. ✅ `ChampionController` integrates planner into tick loop
+10. ✅ `GameServerNetwork` routes chat to LLM handler
+11. ✅ Personality/relationship values clamped to [0,1]
+12. ✅ All LLM features can be disabled via config
+13. ✅ No hard-coded LLM parameters
+14. ✅ Server runs without crashes on LLM failures
+
+## Next Steps
+
+Phase 6 is now ready for:
+- **Frontend Integration:** Display champion personality, relationships, chat UI
+- **Advanced Memory:** Episodic memory, memory consolidation, forgetting
+- **Multi-Champion Dynamics:** Champions interact with each other
+- **Persistent State:** Save/load champion personalities across sessions
+- **Performance Tuning:** Batch LLM calls, caching, response streaming
+- **Advanced Prompting:** Few-shot examples, chain-of-thought reasoning
+
+---
+
+**Status:** ✅ COMPLETE
+**Features:** LLM-driven champion intentions, dynamic personality, relationship system, memory storage, natural language chat, robust fallback behavior
